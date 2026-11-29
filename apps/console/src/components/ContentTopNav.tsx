@@ -25,12 +25,13 @@ const LINKS: { key: string; path: string }[] = [
   { key: 'landing.admin', path: '/admin/workflows' },
 ];
 
-/** 品牌标识：navy 圆角方徽标（白字标 + 渐变节点点，矢量重制自品牌字标），方形槽位统一用它 */
+/** 品牌标识：透明底横排字标（字标本身即品牌名，不再叠加 Gaia 文字避免重复） */
 const BrandMark: React.FC = () => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-    <img src={publicPath('logo-badge.svg')} alt="Gaia" style={{ width: 36, height: 36, borderRadius: 8 }} />
-    <span style={{ fontSize: 17, fontWeight: 700, color: '#1a1a1a', letterSpacing: '-0.01em' }}>Gaia</span>
-  </div>
+  <img
+    src={publicPath('logo.svg')}
+    alt="Gaia"
+    style={{ height: 26, width: 'auto', display: 'block' }}
+  />
 );
 
 export const ContentTopNav: React.FC<{

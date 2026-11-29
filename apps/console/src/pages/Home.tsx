@@ -164,12 +164,9 @@ export const Home = () => {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <img src={publicPath('logo-badge.svg')} alt="Gaia" style={{ width: 40, height: 40, borderRadius: 9 }} />
-          <div>
-            <div style={{ fontSize: '18px', fontWeight: 700, lineHeight: 1 }}>Gaia</div>
-            <div style={{ fontSize: '11px', color: '#999', lineHeight: '16px' }}>
-              {lang === 'zh' ? t('home.subtitle') : t('home.subtitleAlt')}
-            </div>
+          <img src={publicPath('logo.svg')} alt="Gaia" style={{ height: 30, width: 'auto', display: 'block' }} />
+          <div style={{ fontSize: '11px', color: '#999', lineHeight: '16px' }}>
+            {lang === 'zh' ? t('home.subtitle') : t('home.subtitleAlt')}
           </div>
         </div>
 
