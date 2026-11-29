@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 727 727">
+  <defs>
+    <linearGradient id="gaia-node" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3e3af7"/>
+      <stop offset="100%" stop-color="#16c4fd"/>
+    </linearGradient>
+  </defs>
+  <rect width="727" height="727" rx="160" fill="#061d54"/>
+  <!-- g_d 为 tray 空间坐标，平移量 = 方形原点(源图空间) - tray 内容原点(源图空间) -->
+  <g transform="translate(132.1 138.5)">
+    <path d="M325 11 L250 11 L249 43 L241 35 L222 22 L193 10 L170 6 L143 6 L123 9 L98 17 L71 32 L44 57 L29 78 L16 106 L9 130 L6 149 L6 182 L11 207 L25 239 L37 256 L55 274 L75 288 L108 302 L133 307 L158 308 L188 303 L211 294 L229 283 L249 265 L250 266 L248 299 L236 328 L216 350 L186 365 L177 367 L151 367 L136 363 L118 353 L104 339 L97 325 L27 339 L26 341 L31 356 L45 380 L64 400 L78 410 L107 424 L135 431 L178 432 L203 428 L236 417 L264 401 L290 378 L306 356 L319 327 L325 291 Z M151 74 L174 74 L188 77 L214 91 L224 100 L235 115 L242 130 L246 146 L244 179 L235 200 L225 214 L201 233 L184 240 L168 243 L153 243 L134 239 L120 233 L107 224 L87 201 L81 189 L76 169 L76 151 L80 133 L95 106 L116 87 L132 79 Z" fill="#ffffff" fill-rule="evenodd"/>
+    <circle cx="387" cy="60" r="52" fill="url(#gaia-node)"/>
+  </g>
+</svg>
