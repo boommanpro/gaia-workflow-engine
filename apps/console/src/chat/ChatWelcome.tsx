@@ -6,14 +6,14 @@
  */
 import React from 'react';
 
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo-mark.svg';
 import { t } from '../i18n';
 import { CHAT } from './theme';
 
 export const WelcomeGreeting: React.FC = () => (
   <div style={{ textAlign: 'center', marginBottom: 32 }}>
-    {/* 品牌 square 徽标（logo-badge：navy 圆角方 + 白字标 + 渐变节点点），自带圆角与底色，
-        不再外包边框卡片避免框中框 */}
+    {/* 品牌 square 徽标（logo-mark：navy 圆角方 + 白 g + 渐变节点点，与 favicon/桌面图标一致），
+        自带圆角与底色，不再外包边框卡片避免框中框 */}
     <img
       src={logo}
       alt="Gaia"
