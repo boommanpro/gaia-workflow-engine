@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.svg" width="120" alt="Gaia" />
+<img src="assets/logo.svg" width="200" alt="Gaia" />
 
 # Gaia
 

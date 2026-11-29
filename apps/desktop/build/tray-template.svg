@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Gaia 菜单栏模板图（Tray Template Image）：白色 G 字形的黑色实心版，
-       SF Pro 粗体直接排版（macOS 模板图按 alpha 通道自动染黑/白）。
-       生成方式：scripts/make-icon.sh（Electron 离屏渲染 32px）。 -->
-  <text x="32" y="33"
-        font-family="-apple-system, 'SF Pro Display', 'PingFang SC', 'Helvetica Neue', sans-serif"
-        font-size="66" font-weight="700"
-        text-anchor="middle" dominant-baseline="central"
-        fill="#000000">G</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 451 438">
+  <!-- Gaia 菜单栏模板图：小写 g + 节点圆点的黑色实心版（macOS 按 alpha 染色）。
+       矢量轮廓重制自品牌字标，生成方式：scripts/make-icon.sh（Electron 渲染 32px）。 -->
+  <path d="M325 11 L250 11 L249 43 L241 35 L222 22 L193 10 L170 6 L143 6 L123 9 L98 17 L71 32 L44 57 L29 78 L16 106 L9 130 L6 149 L6 182 L11 207 L25 239 L37 256 L55 274 L75 288 L108 302 L133 307 L158 308 L188 303 L211 294 L229 283 L249 265 L250 266 L248 299 L236 328 L216 350 L186 365 L177 367 L151 367 L136 363 L118 353 L104 339 L97 325 L27 339 L26 341 L31 356 L45 380 L64 400 L78 410 L107 424 L135 431 L178 432 L203 428 L236 417 L264 401 L290 378 L306 356 L319 327 L325 291 Z M151 74 L174 74 L188 77 L214 91 L224 100 L235 115 L242 130 L246 146 L244 179 L235 200 L225 214 L201 233 L184 240 L168 243 L153 243 L134 239 L120 233 L107 224 L87 201 L81 189 L76 169 L76 151 L80 133 L95 106 L116 87 L132 79 Z" fill="#000000" fill-rule="evenodd"/>
+  <circle cx="387" cy="60" r="52" fill="#000000"/>
 </svg>

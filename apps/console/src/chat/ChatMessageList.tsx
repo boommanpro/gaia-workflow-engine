@@ -76,7 +76,7 @@ const HistoryTimeline: React.FC<{
   );
 };
 
-/** 助手头像：品牌色圆角方块 + 黑白版 G logo（public/logo.svg 的节点连线 G，currentColor 跟随主题反转） */
+/** 助手头像：品牌色圆角方块 + 黑白版品牌 monogram（小写 g + 节点圆点，currentColor 跟随主题反转） */
 const AssistantAvatar: React.FC = () => (
   <span
     aria-hidden
@@ -92,23 +92,15 @@ const AssistantAvatar: React.FC = () => (
       justifyContent: 'center',
     }}
   >
-    {/* 黑白版 logo：结构与 public/logo.svg 一致，渐变/彩色圆点统一替换为 currentColor；
-        viewBox 相比原版做了居中裁边（26 42 185 185），否则 G 在 256 画布里只占六成，头像内显得空 */}
-    <svg width="24" height="24" viewBox="26 42 185 185" fill="none">
+    {/* 黑白版 g· monogram：矢量重制自品牌字标（小写 g + 节点圆点紧凑排布），
+        全部 currentColor；viewBox 0 0 451 438，g 左对齐、圆点贴右上角 */}
+    <svg width="22" height="22" viewBox="0 0 451 438" fill="none">
       <path
-        d="M188 86 Q128 55, 86 97 Q55 138, 86 180 Q128 222, 188 190 L188 149 L133 149"
-        stroke="currentColor"
-        strokeWidth="16"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        d="M325 11 L250 11 L249 43 L241 35 L222 22 L193 10 L170 6 L143 6 L123 9 L98 17 L71 32 L44 57 L29 78 L16 106 L9 130 L6 149 L6 182 L11 207 L25 239 L37 256 L55 274 L75 288 L108 302 L133 307 L158 308 L188 303 L211 294 L229 283 L249 265 L250 266 L248 299 L236 328 L216 350 L186 365 L177 367 L151 367 L136 363 L118 353 L104 339 L97 325 L27 339 L26 341 L31 356 L45 380 L64 400 L78 410 L107 424 L135 431 L178 432 L203 428 L236 417 L264 401 L290 378 L306 356 L319 327 L325 291 Z M151 74 L174 74 L188 77 L214 91 L224 100 L235 115 L242 130 L246 146 L244 179 L235 200 L225 214 L201 233 L184 240 L168 243 L153 243 L134 239 L120 233 L107 224 L87 201 L81 189 L76 169 L76 151 L80 133 L95 106 L116 87 L132 79 Z"
+        fill="currentColor"
+        fillRule="evenodd"
       />
-      <circle cx="188" cy="86" r="13" fill="currentColor" />
-      <circle cx="86" cy="97" r="11" fill="currentColor" />
-      <circle cx="55" cy="138" r="11" fill="currentColor" />
-      <circle cx="86" cy="180" r="11" fill="currentColor" />
-      <circle cx="188" cy="190" r="13" fill="currentColor" />
-      <circle cx="188" cy="149" r="11" fill="currentColor" />
-      <circle cx="133" cy="149" r="13" fill="currentColor" />
+      <circle cx="387" cy="60" r="52" fill="currentColor" />
     </svg>
   </span>
 );

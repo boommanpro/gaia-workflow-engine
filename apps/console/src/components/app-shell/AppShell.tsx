@@ -99,9 +99,9 @@ export interface AppShellProps {
 const RailBrand: React.FC<{ badge?: string }> = ({ badge }) => (
   <>
     <img
-      src={publicPath('logo.svg')}
+      src={publicPath('logo-badge.svg')}
       alt="Gaia"
-      style={{ width: 48, height: 48, flexShrink: 0, display: 'block' }}
+      style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0, display: 'block' }}
     />
     <span style={{ fontSize: 14.5, fontWeight: 700, color: CHAT.text, letterSpacing: '-0.01em', lineHeight: 1.15 }}>
       Gaia

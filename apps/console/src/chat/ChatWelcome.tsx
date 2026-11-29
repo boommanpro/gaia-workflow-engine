@@ -12,23 +12,19 @@ import { CHAT } from './theme';
 
 export const WelcomeGreeting: React.FC = () => (
   <div style={{ textAlign: 'center', marginBottom: 32 }}>
-    <div
+    {/* 品牌 square 徽标（logo-badge：navy 圆角方 + 白字标 + 渐变节点点），自带圆角与底色，
+        不再外包边框卡片避免框中框 */}
+    <img
+      src={logo}
+      alt="Gaia"
       style={{
-        width: 60,
-        height: 60,
-        borderRadius: 16,
-        border: `1px solid ${CHAT.lineSoft}`,
-        background: 'var(--g-bg-raised)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        width: 56,
+        height: 56,
+        display: 'block',
         margin: '0 auto 16px',
-        boxShadow: '0 1px 3px rgba(20,20,40,.05)',
-        overflow: 'hidden',
+        filter: 'drop-shadow(0 1px 3px rgba(20,20,40,.10))',
       }}
-    >
-      <img src={logo} alt="Gaia" style={{ width: 40, height: 40, display: 'block' }} />
-    </div>
+    />
     <div
       style={{
         fontSize: 'clamp(22px, 1.45vw, 30px)',
