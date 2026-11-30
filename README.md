@@ -9,12 +9,12 @@
 
 开源可视化 AI 工作流引擎 · 画布编排 × 对话生成 × 本地运行
 
-基于 [flowgram.ai](https://github.com/bytedance/flowgram.ai) · [MIT](./LICENSE)
 
 [![Stars](https://img.shields.io/github/stars/boommanpro/gaia-workflow-engine?style=flat&color=orange)](https://github.com/boommanpro/gaia-workflow-engine/stargazers)
 [![Release](https://img.shields.io/github/v/release/boommanpro/gaia-workflow-engine?style=flat)](https://github.com/boommanpro/gaia-workflow-engine/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat)](./LICENSE)
 [![Demo](https://img.shields.io/badge/在线演示-GitHub%20Pages-green?style=flat)](https://boommanpro.github.io/gaia-workflow-engine/)
+[![Based on flowgram.ai](https://img.shields.io/badge/based_on-flowgram.ai-blue?style=flat)](https://flowgram.ai/guide/)
 
 [English](./README.en.md) · [在线体验](https://boommanpro.github.io/gaia-workflow-engine/) · [文档](https://boommanpro.github.io/gaia-workflow-engine/#docs) · [发布日志](https://boommanpro.github.io/gaia-workflow-engine/#/releases) · [Issues](https://github.com/boommanpro/gaia-workflow-engine/issues) · [Discussions](https://github.com/boommanpro/gaia-workflow-engine/discussions)
 
@@ -24,7 +24,7 @@
 
 ## 看看 Gaia 能做什么
 
-https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44a
+https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44c
 
 ## 核心亮点
 

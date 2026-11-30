@@ -9,12 +9,12 @@
 
 Open-source visual AI workflow engine · Canvas editing × Chat-driven building × Runs locally
 
-Built on [flowgram.ai](https://github.com/bytedance/flowgram.ai) · [MIT](./LICENSE)
 
 [![Stars](https://img.shields.io/github/stars/boommanpro/gaia-workflow-engine?style=flat&color=orange)](https://github.com/boommanpro/gaia-workflow-engine/stargazers)
 [![Release](https://img.shields.io/github/v/release/boommanpro/gaia-workflow-engine?style=flat)](https://github.com/boommanpro/gaia-workflow-engine/releases)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat)](./LICENSE)
 [![Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-green?style=flat)](https://boommanpro.github.io/gaia-workflow-engine/)
+[![Based on flowgram.ai](https://img.shields.io/badge/based_on-flowgram.ai-blue?style=flat)](https://flowgram.ai/guide/)
 
 [简体中文](./README.md) · [Live Demo](https://boommanpro.github.io/gaia-workflow-engine/) · [Docs](https://boommanpro.github.io/gaia-workflow-engine/#docs) · [Release Log](https://boommanpro.github.io/gaia-workflow-engine/#/releases) · [Issues](https://github.com/boommanpro/gaia-workflow-engine/issues) · [Discussions](https://github.com/boommanpro/gaia-workflow-engine/discussions)
 
@@ -24,7 +24,7 @@ Built on [flowgram.ai](https://github.com/bytedance/flowgram.ai) · [MIT](./LICE
 
 ## See what Gaia can do
 
-https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44a
+https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44c
 
 ## Highlights
 
