@@ -6,40 +6,42 @@
  */
 import React from 'react';
 
-import logo from '../assets/logo-mark.svg';
+import logoLight from '../assets/logo-mark.svg';
+import logoDark from '../assets/logo-mark-dark.svg';
 import { t } from '../i18n';
-import { CHAT } from './theme';
+import { CHAT, useThemeMode } from './theme';
 
-export const WelcomeGreeting: React.FC = () => (
-  <div style={{ textAlign: 'center', marginBottom: 32 }}>
-    {/* 品牌 square 徽标（logo-mark：navy 圆角方 + 渐变轨道环 + 白行星，与 favicon/桌面图标一致），
-        自带圆角与底色，不再外包边框卡片避免框中框 */}
-    <img
-      src={logo}
-      alt="Gaia"
-      style={{
-        width: 56,
-        height: 56,
-        display: 'block',
-        margin: '0 auto 16px',
-        filter: 'drop-shadow(0 1px 3px rgba(20,20,40,.10))',
-      }}
-    />
-    <div
-      style={{
-        fontSize: 'clamp(22px, 1.45vw, 30px)',
-        fontWeight: 600,
-        color: CHAT.text,
-        letterSpacing: '-0.01em',
-        marginBottom: 9,
-      }}
-    >
-      {t('workspace.greeting')}
+export const WelcomeGreeting: React.FC = () => {
+  const mode = useThemeMode();
+  return (
+    <div style={{ textAlign: 'center', marginBottom: 32 }}>
+      {/* 品牌 transparent 徽标（渐变轨道环 + 行星 + 青卫星，无底色）：深色主题自动切换白行星 */}
+      <img
+        src={mode === 'dark' ? logoDark : logoLight}
+        alt="Gaia"
+        style={{
+          width: 56,
+          height: 56,
+          display: 'block',
+          margin: '0 auto 16px',
+        }}
+      />
+      <div
+        style={{
+          fontSize: 'clamp(22px, 1.45vw, 30px)',
+          fontWeight: 600,
+          color: CHAT.text,
+          letterSpacing: '-0.01em',
+          marginBottom: 9,
+        }}
+      >
+        {t('workspace.greeting')}
+      </div>
+      <div style={{ fontSize: 'clamp(14px, 0.85vw, 16px)', color: CHAT.textMuted, lineHeight: 1.7 }}>
+        {t('workspace.greetingDesc')}
+      </div>
     </div>
-    <div style={{ fontSize: 'clamp(14px, 0.85vw, 16px)', color: CHAT.textMuted, lineHeight: 1.7 }}>
-      {t('workspace.greetingDesc')}
-    </div>
-  </div>
-);
+  );
+};
 
 export default WelcomeGreeting;
