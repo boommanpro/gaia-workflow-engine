@@ -1,13 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1465 1465">
-  <defs>
-    <linearGradient id="gaia-node" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#294ffd"/>
-      <stop offset="100%" stop-color="#29b0fd"/>
-    </linearGradient>
-  </defs>
-  <rect width="1465" height="1465" rx="322" fill="#012064"/>
-  <g transform="translate(-304.9 -275.6)">
-    <path d="M1264 875 L1240 854 L1204 917 L1170 957 L1123 997 L1070 1028 L1042 1040 L1030 1029 L1012 1019 L994 1014 L976 1013 L951 1018 L926 1032 L905 1057 L897 1077 L894 1101 L901 1131 L869 1162 L814 1228 L778 1263 L747 1286 L705 1306 L697 1295 L680 1280 L651 1268 L619 1268 L606 1272 L585 1284 L565 1307 L554 1336 L554 1368 L559 1385 L569 1403 L586 1420 L613 1433 L646 1435 L672 1427 L698 1406 L712 1382 L717 1363 L715 1334 L766 1308 L810 1274 L845 1238 L889 1184 L916 1156 L937 1173 L956 1181 L972 1184 L1004 1181 L1033 1166 L1048 1151 L1062 1124 L1065 1110 L1065 1088 L1059 1065 L1125 1031 L1157 1009 L1185 985 L1231 932 L1247 908 Z" fill="#ffffff" fill-rule="evenodd"/>
-    <circle cx="1359" cy="744" r="162" fill="url(#gaia-node)"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3e3af7"/><stop offset="100%" stop-color="#16c4fd"/></linearGradient></defs>
+  <rect width="256" height="256" rx="56" fill="#012064"/>
+  <path d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5" fill="none" stroke="#012064" stroke-width="48"/>
+  <path d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5" fill="none" stroke="url(#rg)" stroke-width="22"/>
+  <circle cx="128" cy="128" r="40" fill="#ffffff"/>
+  <circle cx="208" cy="137.3" r="16" fill="#16c4fd"/>
 </svg>

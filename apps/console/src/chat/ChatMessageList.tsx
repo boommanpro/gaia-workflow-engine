@@ -76,7 +76,7 @@ const HistoryTimeline: React.FC<{
   );
 };
 
-/** 助手头像：品牌色圆角方块 + 黑白版品牌 monogram（小写 g + 节点圆点，currentColor 跟随主题反转） */
+/** 助手头像：品牌色圆角方块 + 黑白版 orbit 徽标（渐变行星轨道，currentColor 跟随主题反转） */
 const AssistantAvatar: React.FC = () => (
   <span
     aria-hidden
@@ -92,15 +92,16 @@ const AssistantAvatar: React.FC = () => (
       justifyContent: 'center',
     }}
   >
-    {/* 黑白版三节点上行流：矢量重制自品牌徽标（V1 稿），与 favicon/桌面图标同形，
-        全部 currentColor；viewBox 0 0 967 854 */}
-    <svg width="22" height="20" viewBox="0 0 967 854" fill="none">
+    {/* 黑白版 orbit 徽标（渐变行星轨道，单色轮廓）：与 favicon/桌面图标同形，
+        全部 currentColor；viewBox 33 62 189 132 取自品牌母版内容包围盒 */}
+    <svg width="24" height="17" viewBox="33 62 189 132" fill="none">
       <path
-        d="M710 293.6 L686 272.6 L650 335.6 L616 375.6 L569 415.6 L516 446.6 L488 458.6 L476 447.6 L458 437.6 L440 432.6 L422 431.6 L397 436.6 L372 450.6 L351 475.6 L343 495.6 L340 519.6 L347 549.6 L315 580.6 L260 646.6 L224 681.6 L193 704.6 L151 724.6 L143 713.6 L126 698.6 L97 686.6 L65 686.6 L52 690.6 L31 702.6 L11 725.6 L0 754.6 L0 786.6 L5 803.6 L15 821.6 L32 838.6 L59 851.6 L92 853.6 L118 845.6 L144 824.6 L158 800.6 L163 781.6 L161 752.6 L212 726.6 L256 692.6 L291 656.6 L335 602.6 L362 574.6 L383 591.6 L402 599.6 L418 602.6 L450 599.6 L479 584.6 L494 569.6 L508 542.6 L511 528.6 L511 506.6 L505 483.6 L571 449.6 L603 427.6 L631 403.6 L677 350.6 L693 326.6 Z"
-        fill="currentColor"
-        fillRule="evenodd"
+        d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5"
+        stroke="currentColor"
+        strokeWidth={15}
       />
-      <circle cx="805" cy="162" r="162" fill="currentColor" />
+      <circle cx="128" cy="128" r="38" fill="currentColor" />
+      <circle cx="208" cy="137.3" r="14" fill="currentColor" />
     </svg>
   </span>
 );

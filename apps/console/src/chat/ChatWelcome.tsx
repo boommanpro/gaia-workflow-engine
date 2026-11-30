@@ -12,7 +12,7 @@ import { CHAT } from './theme';
 
 export const WelcomeGreeting: React.FC = () => (
   <div style={{ textAlign: 'center', marginBottom: 32 }}>
-    {/* 品牌 square 徽标（logo-mark：navy 圆角方 + 白 g + 渐变节点点，与 favicon/桌面图标一致），
+    {/* 品牌 square 徽标（logo-mark：navy 圆角方 + 渐变轨道环 + 白行星，与 favicon/桌面图标一致），
         自带圆角与底色，不再外包边框卡片避免框中框 */}
     <img
       src={logo}

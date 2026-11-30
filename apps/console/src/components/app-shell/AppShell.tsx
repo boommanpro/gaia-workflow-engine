@@ -99,7 +99,7 @@ export interface AppShellProps {
 const RailBrand: React.FC<{ badge?: string }> = ({ badge }) => (
   <>
     <img
-      src={publicPath('logo.svg')}
+      src={publicPath('logo-lockup.svg')}
       alt="Gaia"
       style={{ height: 22, width: 'auto', flexShrink: 0, display: 'block' }}
     />

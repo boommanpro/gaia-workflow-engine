@@ -3,7 +3,7 @@
  * 「后台运行托管」的可视面：关窗后应用仍在（后端继续服务），从这里可重新
  * 打开主窗口、切换开机自启、查看后端状态、彻底退出。
  *
- * 图标为构建期生成的模板图（build/tray-template.png，黑色 g· monogram + 透明底，
+ * 图标为构建期生成的模板图（build/tray-template.png，黑色 orbit 徽标（渐变行星轨道单色加粗版）+ 透明底，
  * 专为 16pt 小尺寸加粗设计，见 build/tray-template.svg），运行时只做加载：
  * · createFromPath 支持 asar 内路径
  * · createFromBitmap(raw, {scaleFactor:2}) 把 32px 数据标记为 16pt@2x
