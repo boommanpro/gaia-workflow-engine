@@ -43,9 +43,6 @@ Set a cron expression or a simple rule and the workflow runs itself daily or hou
 **Every save is a version**
 Versions are recorded automatically. Diff any two and switch the active one with a click — change boldly, roll back anytime.
 
-**Config center & observability**
-The Agent config center manages model parameters, system prompts, knowledge bases and tool definitions. Switch the execution engine between built-in AgentScope and Volcengine Ark Managed Agents, create workflows from one-click templates, and use the observability API (`/api/agent/metrics/*`) for tool-call, session-run and LLM-ledger statistics.
-
 **Your coding agent can build too**
 Gaia ships a built-in MCP server: Claude Code, DeepSeek, Cherry Studio — any streamable-http agent can build workflows inside Gaia while you watch it work on the canvas. See [MCP.md](./MCP.md).
 

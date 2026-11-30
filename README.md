@@ -43,9 +43,6 @@ https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44c
 **每次保存都有版本**
 版本自动记录，任意两版 diff 对比，一键切换生效版本——大胆改，随时回。
 
-**配置中心与运行观测**
-Agent 配置中心统一管理模型参数、系统提示词、知识库与工具定义；执行引擎可切换内置 AgentScope 或火山方舟 Managed Agents；工作流模板一键创建；运行观测 API（`/api/agent/metrics/*`）提供工具调用、会话运行与 LLM 调用账本统计。
-
 **你的 Coding Agent 也能来搭**
 Gaia 内置 MCP 服务端：Claude Code、DeepSeek、Cherry Studio 等任何支持 streamable-http 的 Agent，都能直接在 Gaia 里建工作流——你在画布上看它一步步搭。接入方式见 [MCP.md](./MCP.md)。
 
