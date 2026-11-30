@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Tooltip } from '@douyinfe/semi-ui';
 import { IconSearch } from '@douyinfe/semi-icons';
 
-import { CHAT } from '../../chat/theme';
+import { CHAT, useThemeMode } from '../../chat/theme';
 import { publicPath } from '../../utils/public-path';
 import { useLanguage, t } from '../../i18n';
 import { GlobalSearch } from './GlobalSearch';
@@ -96,32 +96,35 @@ export interface AppShellProps {
   onToggleInspector?: () => void;
 }
 
-const RailBrand: React.FC<{ badge?: string }> = ({ badge }) => (
-  <>
-    <img
-      src={publicPath('logo-lockup.svg')}
+const RailBrand: React.FC<{ badge?: string }> = ({ badge }) => {
+  const mode = useThemeMode();
+  return (
+    <>
+      <img
+        src={publicPath(mode === 'dark' ? 'logo-lockup-dark.svg' : 'logo-lockup.svg')}
       alt="Gaia"
-      style={{ height: 22, width: 'auto', flexShrink: 0, display: 'block' }}
-    />
-    {badge && (
-      <span
-        style={{
-          marginLeft: 'auto',
-          fontSize: 10,
-          fontWeight: 600,
-          color: CHAT.textMuted,
-          background: CHAT.bgRaised,
-          border: `1px solid ${CHAT.line}`,
-          borderRadius: 5,
-          padding: '2px 6px',
-          flexShrink: 0,
-        }}
-      >
-        {badge}
-      </span>
-    )}
-  </>
-);
+      style={{ height: 28, width: 'auto', flexShrink: 0, display: 'block' }}
+      />
+      {badge && (
+        <span
+          style={{
+            marginLeft: 'auto',
+            fontSize: 10,
+            fontWeight: 600,
+            color: CHAT.textMuted,
+            background: CHAT.bgRaised,
+            border: `1px solid ${CHAT.line}`,
+            borderRadius: 5,
+            padding: '2px 6px',
+            flexShrink: 0,
+          }}
+        >
+          {badge}
+        </span>
+      )}
+    </>
+  );
+};
 
 /** 顶栏 / 左栏通用的小图标按钮 */
 const IconButton: React.FC<{

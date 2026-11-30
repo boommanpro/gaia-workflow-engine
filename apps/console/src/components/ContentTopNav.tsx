@@ -25,12 +25,12 @@ const LINKS: { key: string; path: string }[] = [
   { key: 'landing.admin', path: '/admin/workflows' },
 ];
 
-/** 品牌标识：透明底横排字标（字标本身即品牌名，不再叠加 Gaia 文字避免重复） */
+/** 品牌标识：orbit+字标横排组合标识，与 /workflows 左上角（AppShell RailBrand）一致 */
 const BrandMark: React.FC = () => (
   <img
-    src={publicPath('logo.svg')}
+    src={publicPath('logo-lockup.svg')}
     alt="Gaia"
-    style={{ height: 26, width: 'auto', display: 'block' }}
+    style={{ height: 28, width: 'auto', display: 'block' }}
   />
 );
 
