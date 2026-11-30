@@ -34,7 +34,7 @@ import {
   useRunStreaming,
 } from '../agent/AgentContext';
 import { ToolSteps } from './ToolSteps';
-import { CHAT, CHAT_COLUMN_WIDTH, ChatStyles } from './theme';
+import { CHAT, CHAT_COLUMN_WIDTH, ChatStyles, useThemeMode } from './theme';
 import { TaskCollapse } from './TaskCollapse';
 import { splitAttachments } from './attachments';
 import { AskCard } from './AskCard';
@@ -77,33 +77,31 @@ const HistoryTimeline: React.FC<{
 };
 
 /** 助手头像：品牌色圆角方块 + 黑白版 orbit 徽标（渐变行星轨道，currentColor 跟随主题反转） */
-const AssistantAvatar: React.FC = () => (
-  <span aria-hidden style={{ width: 30, height: 30, flexShrink: 0, display: 'inline-flex' }}>
-    {/* 彩色 orbit 徽标（品牌瓷贴版内联）：渐变轨道环 + 白行星 + 青卫星，与 favicon/桌面图标一致；
-        casing 描边负责行星与环的分离；渐变 id 加 avatar 前缀避免多实例重复 */}
-    <svg width="30" height="30" viewBox="0 0 256 256" fill="none">
-      <defs>
-        <linearGradient id="gaia-avatar-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#3e3af7" />
-          <stop offset="100%" stopColor="#16c4fd" />
-        </linearGradient>
-      </defs>
-      <rect width="256" height="256" rx="56" fill="#012064" />
-      <path
-        d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5"
-        stroke="#012064"
-        strokeWidth={48}
-      />
-      <circle cx="128" cy="128" r="40" fill="#ffffff" />
-      <path
-        d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5"
-        stroke="url(#gaia-avatar-ring)"
-        strokeWidth={22}
-      />
-      <circle cx="208" cy="137.3" r="16" fill="#16c4fd" />
-    </svg>
-  </span>
-);
+const AssistantAvatar: React.FC = () => {
+  const mode = useThemeMode();
+  const dark = mode === 'dark';
+  return (
+    <span aria-hidden style={{ width: 30, height: 30, flexShrink: 0, display: 'inline-flex' }}>
+      {/* 彩色透明底 orbit 徽标（渐变轨道环 + 青卫星），行星随主题反转（浅 navy / 深 white）；
+          viewBox 取品牌母版内容包围盒正方形化，渐变 id 加 avatar 前缀避免多实例重复 */}
+      <svg width="30" height="30" viewBox="28 28 200 200" fill="none">
+        <defs>
+          <linearGradient id="gaia-avatar-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#3e3af7" />
+            <stop offset="100%" stopColor="#16c4fd" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5"
+          stroke="url(#gaia-avatar-ring)"
+          strokeWidth={15}
+        />
+        <circle cx="128" cy="128" r="38" fill={dark ? '#ffffff' : '#061d54'} />
+        <circle cx="208" cy="137.3" r="14" fill="#16c4fd" />
+      </svg>
+    </span>
+  );
+};
 
 /** 消息头：名称 + 时间（助手消息的身份行） */
 const MessageTitle: React.FC<{ ts?: number }> = ({ ts }) => (
