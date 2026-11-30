@@ -30,7 +30,7 @@ const BrandMark: React.FC = () => (
   <img
     src={publicPath('logo-lockup.svg')}
     alt="Gaia"
-    style={{ height: 28, width: 'auto', display: 'block' }}
+    style={{ height: 32, width: 'auto', display: 'block' }}
   />
 );
 

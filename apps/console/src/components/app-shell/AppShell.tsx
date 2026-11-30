@@ -103,7 +103,7 @@ const RailBrand: React.FC<{ badge?: string }> = ({ badge }) => {
       <img
         src={publicPath(mode === 'dark' ? 'logo-lockup-dark.svg' : 'logo-lockup.svg')}
       alt="Gaia"
-      style={{ height: 28, width: 'auto', flexShrink: 0, display: 'block' }}
+      style={{ height: 32, width: 'auto', flexShrink: 0, display: 'block' }}
       />
       {badge && (
         <span
@@ -139,7 +139,7 @@ const IconButton: React.FC<{
       aria-label={label}
       style={{
         width: 28,
-        height: 28,
+        height: 32,
         flexShrink: 0,
         border: 'none',
         borderRadius: 7,
