@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" width="120" alt="Gaia" />
-
-# Gaia
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-lockup-dark.svg" width="380" />
+  <img src="assets/logo-lockup.svg" width="380" alt="Gaia — 开源可视化 AI 工作流引擎" />
+</picture>
 
 **把想法拖成工作流，或者——直接说给 AI 听**
 

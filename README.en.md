@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="assets/logo-mark.svg" width="120" alt="Gaia" />
-
-# Gaia
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-lockup-dark.svg" width="380" />
+  <img src="assets/logo-lockup.svg" width="380" alt="Gaia — Open-source visual AI workflow engine" />
+</picture>
 
 **Drag your ideas into a workflow — or just tell the AI what you need**
 
