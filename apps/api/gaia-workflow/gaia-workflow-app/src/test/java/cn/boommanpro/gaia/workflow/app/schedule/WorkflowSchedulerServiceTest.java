@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -196,7 +197,9 @@ class WorkflowSchedulerServiceTest {
     @DisplayName("processDue：未到期（next_fire_time 在未来）直接返回，不触发")
     void processDueNotDue() {
         WorkflowSchedule s = schedule(3L, "wf-ok");
-        s.setNextFireTime(LocalDateTime.now().plusMinutes(10));
+        // nextFireTime 按调度时区墙钟存储（服务用 zoneOf(s) 的 now 比较）；
+        // 用 JVM 默认时区（GitHub runner=UTC）会与 Asia/Shanghai 差 8 小时被误判为 MISFIRE
+        s.setNextFireTime(LocalDateTime.now(ZoneId.of(s.getTimezone())).plusMinutes(10));
         scheduler.processDue(s);
         verify(scheduleService, never()).casAdvanceNextFire(anyLong(), any(), any());
         verify(workflowTaskService, never()).runWorkflow(any());
