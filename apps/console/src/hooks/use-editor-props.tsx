@@ -168,7 +168,10 @@ export function useEditorProps(
        */
       toNodeJSON(node, json) {
         // 2026-11-07 节点级紧凑态入 DSL：free-layout 默认只序列化 position，
-        // compact 经此透传（node-compact-store 写入 getNodeMeta/metaFromJSON）
+        // compact 经此透传（node-compact-store 写入 getNodeMeta/metaFromJSON）。
+        // ⚠️ 2026-12-01 实测：flowgram 1.0.12 对 WorkflowDocumentOptions 的 rebind
+        // 运行时未生效，本钩子不会被调用；compact 的持久化由 utils/canvas-serialize
+        // 在应用层收口（EditorCanvasBridge / 发布路径）。钩子保留，上游修复后自动恢复作用。
         const compact = node.getNodeMeta<FlowNodeMeta>().compact;
         if (compact && json && typeof json === 'object') {
           return { ...json, meta: { ...json.meta, compact: true } };

@@ -20,6 +20,7 @@ import { setCanvasContext, type CanvasContext } from './canvas-context';
 import { agentRunBridge } from './agent-run-bridge';
 import { useAgent } from './AgentContext';
 import { canvasSelectionStore, canvasSync } from '../document';
+import { serializeCanvasJSON } from '../utils/canvas-serialize';
 
 /**
  * 深度合并节点 data：数组整体替换，对象递归合并，其余直接覆盖
@@ -60,7 +61,9 @@ export const EditorCanvasBridge: React.FC<{ sync?: boolean }> = ({ sync = true }
     if (!ctx?.document) return;
 
     const canvasContext: CanvasContext = {
-      toJSON: () => ctx.document.toJSON(),
+      // 序列化收口：flowgram 1.0.12 的 toNodeJSON 钩子运行时未生效（见 canvas-serialize），
+      // 实体 meta.compact（节点折叠态）经此并入 JSON
+      toJSON: () => serializeCanvasJSON(ctx),
 
       createNodeByType: (
         type: string,
@@ -227,7 +230,7 @@ export const EditorCanvasBridge: React.FC<{ sync?: boolean }> = ({ sync = true }
     // 之前这条线根本没接：AI 在专家模式改的 DSL 到不了画布，画布上手动改的也回不到 store。
     // 接上之后，「画布是 headless DSL 的一个视图」这句话才真正成立。
     if (sync) canvasSync.attach({
-      toJSON: () => ctx.document.toJSON() as any,
+      toJSON: () => serializeCanvasJSON(ctx) as any,
 
       createNode: (node) => {
         // 必须带上原始 id，否则增量补丁下一轮就对不上了

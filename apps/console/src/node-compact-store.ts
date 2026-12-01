@@ -3,9 +3,13 @@
  * 草稿/发布版本各自携带折叠形态，载入不同版本即呈现该版本的区别（用户决策，
  * 替代当日早间的 localStorage 方案；meta 属视图层元数据，同 position，不进 node-schemas 契约）。
  *
- * 写入链路：free-layout 默认 toNodeJSON 只序列化 position，`meta.compact` 由
+ * 写入链路：free-layout 默认 toNodeJSON 只序列化 position，`meta.compact` 应由
  * use-editor-props 的 toNodeJSON 钩子透传；这里同时改 getNodeMeta() 缓存（本会话读）
  * 与实体 metaFromJSON（缓存失效后重建的源）。
+ * ⚠️ 2026-12-01 实测：flowgram 1.0.12 该钩子运行时未生效（WorkflowDocumentOptions
+ * rebind 失败），折叠态的持久化由 utils/canvas-serialize 从实体 meta 单点回填
+ * （发布 / store 回流 / 会话草稿全走它）。回读链路不变：载入 JSON 的 meta.compact
+ * 经 getNodeMeta() 合并，BaseNode 渲染为紧凑卡。
  * meta 直改不触发画布 content change，回流需手动调 canvasSync（'NODE_COMPACT_CHANGE'
  * 已在 canvas-sync 放行，纯紧凑变化不会被当序列化噪音丢弃）；
  * 未 attach 的画布（只读预览/模板）canvasSync 内部自忽略，仅当次会话生效。

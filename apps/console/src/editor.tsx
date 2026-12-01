@@ -51,6 +51,7 @@ import {
 } from './agent/canvas-draft-sync';
 import { agentApi } from './agent/api';
 import { EditorCanvasBridge } from './agent';
+import { serializeCanvasJSON } from './utils/canvas-serialize';
 
 /**
  * 审计 A5：编辑器（正式/模板两入口）离开前的脏守卫。
@@ -834,7 +835,8 @@ const EditorHeader = ({
     if (!workflowCode || !ctx?.document) return;
     setPublishingVersion(true);
     try {
-      const res = await workflowApi.applyDsl(workflowCode, ctx.document.toJSON(), {
+      // 序列化收口（canvas-serialize）：meta.compact 折叠态随版本落库
+      const res = await workflowApi.applyDsl(workflowCode, serializeCanvasJSON(ctx), {
         workflowName: displayName || workflowCode,
         versionDesc: publishDesc.trim() || t('editor.publishFromEditor'),
       });
@@ -910,7 +912,7 @@ const EditorHeader = ({
     setSaving(true);
     setCodeAskError(null);
     try {
-      const jsonData = ctx.document.toJSON();
+      const jsonData = serializeCanvasJSON(ctx);
       const res = await workflowApi.applyDsl(code, jsonData, {
         workflowName: displayName || code,
         versionDesc: t('editor.publishInitialDesc'),

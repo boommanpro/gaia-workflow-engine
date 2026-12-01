@@ -1350,18 +1350,19 @@ export const AgentConfigManagement: React.FC = () => {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  /** 审计 A29：提示词 / 技能库的脏信号（路由守卫做不到，至少拦住刷新/关页） */
+  /** 审计 A29：提示词 / 技能库 / AI 组件的脏信号（路由守卫做不到，至少拦住刷新/关页） */
   const [personaDirty, setPersonaDirty] = useState(false);
   const [skillDirty, setSkillDirty] = useState(false);
+  const [componentDirty, setComponentDirty] = useState(false);
   useEffect(() => {
-    if (!personaDirty && !skillDirty) return;
+    if (!personaDirty && !skillDirty && !componentDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [personaDirty, skillDirty]);
+  }, [personaDirty, skillDirty, componentDirty]);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
@@ -1461,7 +1462,10 @@ export const AgentConfigManagement: React.FC = () => {
           <ModelTabContent />
         </TabPane>
         <TabPane tab="Agent 指令" itemKey="persona">
-          <PersonaTabContent onDirtyChange={setPersonaDirty} />
+          <PromptFilesTabContent mode="persona" onDirtyChange={setPersonaDirty} />
+        </TabPane>
+        <TabPane tab={t('agent.config.tabComponents')} itemKey="components">
+          <PromptFilesTabContent mode="component" onDirtyChange={setComponentDirty} />
         </TabPane>
         <TabPane tab="技能库" itemKey="skills">
           <SkillLibraryEditor onDirtyChange={setSkillDirty} />
@@ -1519,8 +1523,10 @@ const ModelTabContent: React.FC = () => {
 export default AgentConfigManagement;
 
 /**
- * Agent 指令 tab（2026-10-17 期4）：IDENTITY / SOUL / AGENTS / COMPACTION 四个配置文件的编辑。
- * 数据面 /api/admin/agent-config/prompt；保存即版本自增，清空内容=恢复 classpath 默认。
+ * 提示词文件编辑 tab（2026-10-17 期4；2026-12-01 参数化支持两种模式）：
+ * · persona —— Agent 指令（IDENTITY / SOUL / AGENTS / COMPACTION），数据面 /admin/agent-config/prompt；
+ * · component —— AI 组件配置（component.* 键，清单由后端动态给出），数据面 /admin/agent-config/component-prompt。
+ * 保存即版本自增，清空内容=恢复 classpath 默认。
  *
  * 布局（2026-10-17 展示优化）：
  * - 去掉状态行与「xxx.md」文件名标题栏，元信息收敛进工具栏（覆盖时显示「自定义 vN」Tag）。
@@ -1529,9 +1535,12 @@ export default AgentConfigManagement;
  *   内容只显示 rows=4 的截断问题）。
  * - 未保存保护：dirty 检测（保存按钮 disabled 联动）、切换/恢复默认前弹确认。
  */
-const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> = ({
-  onDirtyChange,
-}) => {
+const PromptFilesTabContent: React.FC<{
+  onDirtyChange?: (dirty: boolean) => void;
+  /** persona=系统提示词四键；component=AI 组件配置（动态清单） */
+  mode?: 'persona' | 'component';
+}> = ({ onDirtyChange, mode = 'persona' }) => {
+  const isComponent = mode === 'component';
   useLanguage();
   const [configs, setConfigs] = useState<
     Record<
@@ -1539,7 +1548,7 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
       { key: string; title: string; content: string; overridden: boolean; version: number }
     >
   >({});
-  const [activeKey, setActiveKey] = useState<string>('identity');
+  const [activeKey, setActiveKey] = useState<string>(isComponent ? '' : 'identity');
   const [draft, setDraft] = useState<string>('');
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1572,10 +1581,12 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
   }, [fitEditorHeight]);
 
   const fetchConfigs = useCallback(async () => {
-    const res = await fetch(`${getApiBaseUrl()}/admin/agent-config/prompt`);
+    const res = await fetch(
+      `${getApiBaseUrl()}/admin/agent-config/${isComponent ? 'component-prompt' : 'prompt'}`
+    );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return res.json();
-  }, []);
+  }, [isComponent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1584,7 +1595,9 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
         const data = await fetchConfigs();
         if (cancelled) return;
         setConfigs(data);
-        setDraft(stripComments(data['identity']?.content || ''));
+        const firstKey = isComponent ? Object.keys(data)[0] ?? '' : 'identity';
+        setActiveKey(firstKey);
+        setDraft(stripComments(data[firstKey]?.content || ''));
         setLoaded(true);
       } catch (e) {
         Toast.error(`加载失败: ${(e as Error).message}`);
@@ -1593,7 +1606,7 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
     return () => {
       cancelled = true;
     };
-  }, [fetchConfigs]);
+  }, [fetchConfigs, isComponent]);
 
   const current = configs[activeKey];
   /** 草稿相对服务端内容有无改动（初始加载完成前视为无改动） */
@@ -1608,11 +1621,14 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
     async (content: string): Promise<boolean> => {
       setSaving(true);
       try {
-        const res = await fetch(`${getApiBaseUrl()}/admin/agent-config/prompt`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key: activeKey, content }),
-        });
+        const res = await fetch(
+          `${getApiBaseUrl()}/admin/agent-config/${isComponent ? 'component-prompt' : 'prompt'}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key: activeKey, content }),
+          }
+        );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data.success) {
@@ -1627,7 +1643,7 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
         setSaving(false);
       }
     },
-    [activeKey]
+    [activeKey, isComponent]
   );
 
   const handleSave = useCallback(async () => {
@@ -1712,10 +1728,21 @@ const PersonaTabContent: React.FC<{ onDirtyChange?: (dirty: boolean) => void }> 
           value={activeKey}
           onChange={(e) => switchKey(e.target.value)}
         >
-          <Radio value="identity">IDENTITY</Radio>
-          <Radio value="soul">SOUL</Radio>
-          <Radio value="agents">AGENTS</Radio>
-          <Radio value="compaction">COMPACTION</Radio>
+          {isComponent ? (
+            // AI 组件：清单由后端 describeComponents 动态给出，标签用注册标题
+            Object.values(configs).map((c) => (
+              <Radio key={c.key} value={c.key}>
+                {c.title}
+              </Radio>
+            ))
+          ) : (
+            <>
+              <Radio value="identity">IDENTITY</Radio>
+              <Radio value="soul">SOUL</Radio>
+              <Radio value="agents">AGENTS</Radio>
+              <Radio value="compaction">COMPACTION</Radio>
+            </>
+          )}
         </Radio.Group>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           {current?.overridden && (

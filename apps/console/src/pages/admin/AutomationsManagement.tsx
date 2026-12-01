@@ -96,14 +96,11 @@ const fmtNextRun = (iso?: string | null): string | null => {
   return sameDay ? `今天 ${fmtClock(d)}` : `${wd} ${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${fmtClock(d)}`;
 };
 
-const relTime = (iso?: string | null): string => {
+/** 最近一次触发时间：绝对时刻展示（相对时间「刚刚/N 分钟前」已按 2026-12-01 反馈移除） */
+const fmtLastFire = (iso?: string | null): string => {
   const d = parseIso(iso);
-  if (!d) return '';
-  const diff = Date.now() - d.getTime();
-  if (diff < 60_000) return '刚刚';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-  return `${Math.floor(diff / 86_400_000)} 天前`;
+  if (!d) return '—';
+  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${fmtClock(d)}`;
 };
 
 const fmtDuration = (ms?: number | null): string => {
@@ -441,7 +438,7 @@ export const AutomationsManagement = () => {
   const enabledCount = schedules.filter((s) => s.status === 'enabled').length;
 
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+    <div style={{ color: 'var(--g-text)' }}>
       {/* 桌面形态说明 */}
       <p
         style={{
@@ -501,7 +498,8 @@ export const AutomationsManagement = () => {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'minmax(200px,1.6fr) minmax(150px,1.2fr) 150px 170px 80px 150px',
+              gridTemplateColumns:
+                'minmax(170px,1.4fr) minmax(180px,1.2fr) minmax(150px,1fr) 150px 150px 70px 150px',
               gap: 8,
               padding: '9px 16px',
               background: 'var(--g-bg-sunken)',
@@ -512,6 +510,7 @@ export const AutomationsManagement = () => {
           >
             <span>{t('automations.col.task')}</span>
             <span>{t('automations.col.workflow')}</span>
+            <span>{t('automations.col.config')}</span>
             <span>{t('automations.col.nextRun')}</span>
             <span>{t('automations.col.lastResult')}</span>
             <span>{t('automations.col.enabled')}</span>
@@ -525,7 +524,8 @@ export const AutomationsManagement = () => {
                 key={s.id}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(200px,1.6fr) minmax(150px,1.2fr) 150px 170px 80px 150px',
+                  gridTemplateColumns:
+                    'minmax(170px,1.4fr) minmax(180px,1.2fr) minmax(150px,1fr) 150px 150px 70px 150px',
                   gap: 8,
                   padding: '13px 16px',
                   borderBottom: '1px solid var(--g-line-soft)',
@@ -537,29 +537,26 @@ export const AutomationsManagement = () => {
                   <div style={{ fontWeight: 600, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.scheduleName}>
                     {s.scheduleName}
                   </div>
-                  <div style={{ color: 'var(--g-text-muted)', fontSize: 12, marginTop: 3 }}>
-                    {cronToHuman(s.cronExpression)} ·{' '}
-                    {s.misfirePolicy === 'run_once'
-                      ? t('automations.misfire.runOnce')
-                      : t('automations.misfire.skip')}
-                    {s.missCount ? ` · ${t('automations.missCount', { n: s.missCount })}` : ''}
-                  </div>
                 </div>
-                <div>
-                  <span
-                    title={s.workflowCode}
+                {/* 目标工作流：链接形态（新窗口打开编辑器，与子流程节点行为一致），去外框 */}
+                <div style={{ minWidth: 0 }}>
+                  <a
+                    href={`${(process.env.ASSET_PREFIX || '').replace(/\/+$/, '')}/editor/${encodeURIComponent(s.workflowCode)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={t('automations.openWorkflow', { name: s.workflowName || s.workflowCode })}
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 6,
-                      border: '1px solid var(--g-line)',
-                      borderRadius: 8,
-                      padding: '3px 10px',
                       fontSize: 12.5,
-                      color: 'var(--g-text-body)',
+                      color: 'var(--g-link)',
+                      textDecoration: 'none',
                       maxWidth: '100%',
                       overflow: 'hidden',
                     }}
+                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = 'underline')}
+                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = 'none')}
                   >
                     <span
                       style={{
@@ -570,9 +567,25 @@ export const AutomationsManagement = () => {
                         flexShrink: 0,
                       }}
                     />
-                    {s.workflowName || s.workflowCode}
-                    <span style={{ color: 'var(--g-text-faint)', fontSize: 11 }}>{s.workflowCode}</span>
-                  </span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {s.workflowName || s.workflowCode}
+                    </span>
+                    <span style={{ color: 'var(--g-text-faint)', fontSize: 11 }}>
+                      {s.workflowCode}
+                    </span>
+                  </a>
+                </div>
+                {/* 调度配置独立成列（2026-12-01 反馈：不再挤在任务名下方） */}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 12.5, color: 'var(--g-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cronToHuman(s.cronExpression)}
+                  </div>
+                  <div style={{ color: 'var(--g-text-muted)', fontSize: 11.5, marginTop: 3 }}>
+                    {s.misfirePolicy === 'run_once'
+                      ? t('automations.misfire.runOnce')
+                      : t('automations.misfire.skip')}
+                    {s.missCount ? ` · ${t('automations.missCount', { n: s.missCount })}` : ''}
+                  </div>
                 </div>
                 <div style={{ fontSize: 13 }}>{next ?? '—'}</div>
                 <div>
@@ -594,7 +607,7 @@ export const AutomationsManagement = () => {
                     {t(meta.key)}
                   </span>
                   <div style={{ color: 'var(--g-text-faint)', fontSize: 11.5, marginTop: 3 }}>
-                    {s.lastFireTime ? relTime(s.lastFireTime) : '—'}
+                    {fmtLastFire(s.lastFireTime)}
                   </div>
                 </div>
                 <div>

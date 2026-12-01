@@ -70,6 +70,8 @@ export const WorkflowManagement = () => {
   const [formError, setFormError] = useState<string | null>(null);
   /** 审计 A23：表单是否已被编辑（Esc 只在干净时直接关） */
   const [formTouched, setFormTouched] = useState(false);
+  /** AI 一键填写中（新建表单：按名称生成编码 + 描述） */
+  const [aiFilling, setAiFilling] = useState(false);
   const [templates, setTemplates] = useState<GaiaWorkflowTemplate[]>([]);
   // 「API 文档」行内弹窗：选中的工作流；null 表示关闭
   const [apiDocsWorkflow, setApiDocsWorkflow] = useState<GaiaWorkflow | null>(null);
@@ -150,6 +152,37 @@ export const WorkflowManagement = () => {
   const upd = (patch: Partial<WorkflowForm>) => {
     setFormTouched(true);
     setWorkflowForm((prev) => ({ ...prev, ...patch }));
+  };
+
+  /**
+   * AI 一键填写（2026-12-01，新建表单）：以工作流名称为种子，经「AI 组件配置」
+   * component.workflow_create 策略生成编码（英文小驼峰）与描述，填进可编辑表单。
+   * AI 只起草 —— 编码唯一性仍由 create 校验，用户可改任意字段。
+   */
+  const handleAiFill = async () => {
+    if (!workflowForm.workflowName.trim()) {
+      setFormError(t('admin.modal.aiFillNeedName'));
+      return;
+    }
+    setFormError(null);
+    setAiFilling(true);
+    try {
+      const res = await workflowApi.aiSuggestFields(workflowForm.workflowName.trim());
+      if (!res?.success) {
+        setFormError(res?.error || t('admin.modal.aiFillFailed'));
+        return;
+      }
+      setFormTouched(true);
+      setWorkflowForm((prev) => ({
+        ...prev,
+        workflowCode: res.workflowCode || prev.workflowCode,
+        workflowDesc: res.workflowDesc || prev.workflowDesc,
+      }));
+    } catch (err) {
+      setFormError(t('admin.modal.aiFillFailed') + (err as Error).message);
+    } finally {
+      setAiFilling(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -362,9 +395,39 @@ export const WorkflowManagement = () => {
             </h2>
 
             <div style={{ marginBottom: 16 }}>
-              <label style={fieldLabelStyle}>
-                {t('admin.modal.workflowName')} <span style={{ color: 'var(--g-danger)' }}>*</span>
-              </label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
+                  {t('admin.modal.workflowName')} <span style={{ color: 'var(--g-danger)' }}>*</span>
+                </label>
+                {!editingWorkflow && (
+                  <button
+                    type="button"
+                    onClick={() => void handleAiFill()}
+                    disabled={aiFilling}
+                    title={t('admin.modal.aiFillHint')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      border: '1px solid var(--g-line)',
+                      background: 'var(--g-bg)',
+                      color: aiFilling ? 'var(--g-text-faint)' : ACCENT,
+                      padding: '3px 10px',
+                      borderRadius: 7,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: aiFilling ? 'wait' : 'pointer',
+                    }}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+                      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" />
+                    </svg>
+                    {aiFilling ? t('admin.modal.aiFilling') : t('admin.modal.aiFill')}
+                  </button>
+                )}
+              </div>
+              <div style={{ height: 8 }} />
               <input
                 type="text"
                 value={workflowForm.workflowName}

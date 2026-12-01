@@ -1,6 +1,7 @@
 package cn.boommanpro.gaia.workflow.app.controller.system;
 
 import cn.boommanpro.gaia.workflow.app.agent.session.SessionWorkflowStore;
+import cn.boommanpro.gaia.workflow.app.service.WorkflowFieldSuggestionService;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.GaiaWorkflow;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.GaiaWorkflowTemplate;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.GaiaWorkflowVersion;
@@ -8,6 +9,7 @@ import cn.boommanpro.gaia.workflow.infra.manage.service.GaiaWorkflowService;
 import cn.boommanpro.gaia.workflow.infra.manage.service.GaiaWorkflowTemplateService;
 import cn.boommanpro.gaia.workflow.infra.manage.service.GaiaWorkflowVersionService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,12 +29,37 @@ public class GaiaWorkflowController {
 
     private final GaiaWorkflowVersionService versionService;
 
+    private final WorkflowFieldSuggestionService fieldSuggestionService;
+
+    @Autowired
     public GaiaWorkflowController(GaiaWorkflowService workflowService,
                                   @Qualifier("gaiaWorkflowTemplateAppService") GaiaWorkflowTemplateService templateService,
-                                  GaiaWorkflowVersionService versionService) {
+                                  GaiaWorkflowVersionService versionService,
+                                  WorkflowFieldSuggestionService fieldSuggestionService) {
         this.workflowService = workflowService;
         this.templateService = templateService;
         this.versionService = versionService;
+        this.fieldSuggestionService = fieldSuggestionService;
+    }
+
+    /** 兼容三参单测构造（未涉及 AI 建议端点） */
+    GaiaWorkflowController(GaiaWorkflowService workflowService,
+                           GaiaWorkflowTemplateService templateService,
+                           GaiaWorkflowVersionService versionService) {
+        this(workflowService, templateService, versionService, null);
+    }
+
+    /**
+     * 新建工作流表单 AI 一键填写（2026-12-01）：按 AI 组件配置的策略提示词，
+     * 由工作流名称生成编码（英文小驼峰）与描述。AI 只起草，编码唯一性仍由 create 校验。
+     */
+    @PostMapping("/ai-suggest-fields")
+    public Map<String, Object> aiSuggestFields(@RequestBody Map<String, Object> body) {
+        if (fieldSuggestionService == null) {
+            return Map.of("success", false, "error", "AI 字段建议服务未初始化");
+        }
+        String name = body.get("workflowName") != null ? String.valueOf(body.get("workflowName")) : "";
+        return fieldSuggestionService.suggestFields(name);
     }
 
     /**

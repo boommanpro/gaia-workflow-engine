@@ -266,6 +266,15 @@ export const workflowApi = {
   listSubflowOptions: () => request<SubflowOption[]>('/workflow/subflow-options'),
   createWorkflow: (workflow: GaiaWorkflow) =>
     request<boolean>('/workflow/create', { method: 'POST', body: JSON.stringify(workflow) }),
+  /**
+   * 新建表单 AI 一键填写：由工作流名称生成编码（英文小驼峰）与描述。
+   * AI 只起草，结果填进可编辑表单；编码唯一性仍由 create 校验。
+   */
+  aiSuggestFields: (workflowName: string) =>
+    request<{ success: boolean; workflowCode?: string; workflowDesc?: string; error?: string }>(
+      '/workflow/ai-suggest-fields',
+      { method: 'POST', body: JSON.stringify({ workflowName }) }
+    ),
   updateWorkflow: (workflow: GaiaWorkflow) =>
     request<boolean>('/workflow/update', { method: 'PUT', body: JSON.stringify(workflow) }),
   deleteWorkflow: (id: number) => request<boolean>(`/workflow/delete/${id}`, { method: 'DELETE' }),
