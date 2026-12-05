@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Gaia orbit</title>
   <defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3e3af7"/><stop offset="100%" stop-color="#16c4fd"/></linearGradient></defs>
-  <rect width="256" height="256" rx="56" fill="#012064"/>
-  <path d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5" fill="none" stroke="#012064" stroke-width="48"/>
+  <!-- 透明底版（2026-12-05 用户决策）：去掉瓷贴底与遮挡描边；行星随系统主题反转（浅色 #061d54 / 深色 白） -->
+  <style>.gaia-planet{fill:#061d54}@media(prefers-color-scheme:dark){.gaia-planet{fill:#ffffff}}</style>
   <path d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5" fill="none" stroke="url(#rg)" stroke-width="22"/>
-  <circle cx="128" cy="128" r="40" fill="#ffffff"/>
+  <circle class="gaia-planet" cx="128" cy="128" r="40"/>
   <circle cx="208" cy="137.3" r="16" fill="#16c4fd"/>
 </svg>
