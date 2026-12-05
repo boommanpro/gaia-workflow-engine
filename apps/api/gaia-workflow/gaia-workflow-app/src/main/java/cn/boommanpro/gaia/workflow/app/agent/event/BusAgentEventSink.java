@@ -74,6 +74,10 @@ public class BusAgentEventSink implements AgentEventSink {
         if (event == null || !isActive()) {
             return;
         }
+        // 任何真实事件都算「有进展」：活性看门狗据此区分假死 run（长时间零事件）
+        // 与慢 run（静默数分钟的深思考/长工具）。看门狗自己外发的 llm_wait 直接走
+        // eventBus、不经此处，不会把假死 run 的静默计时洗白。
+        handle.touchProgress();
         String type = event.getType();
         if ("token".equals(type) || "thinking".equals(type)) {
             String content = event.getData() != null ? event.getData().getStr("content", "") : "";

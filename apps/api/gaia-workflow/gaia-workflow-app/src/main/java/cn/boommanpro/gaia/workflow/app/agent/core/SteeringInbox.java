@@ -25,6 +25,8 @@ public class SteeringInbox {
         public final String pageContext;
         public final String locale;
         public final String agentId;
+        /** 入队时刻（epoch ms）：run 收尾链接残留时按它过滤过期消息 */
+        public final long enqueuedAt = System.currentTimeMillis();
 
         public Message(String content, List<String> images) {
             this(content, images, null, null, null);
@@ -36,6 +38,11 @@ public class SteeringInbox {
             this.pageContext = pageContext;
             this.locale = locale;
             this.agentId = agentId;
+        }
+
+        /** 超过 expiryMs 视为过期：僵尸 run 被看门狗击杀后，收件箱积压多是对已死上下文的迟到回复 */
+        public boolean isExpired(long expiryMs, long nowMs) {
+            return nowMs - enqueuedAt > expiryMs;
         }
     }
 

@@ -147,7 +147,8 @@ public class SessionEventDbWriter {
                     eventService.save(row);
                 } catch (Exception per) {
                     failed++;
-                    log.debug("[event-db-writer] row persist failed: {}", per.getMessage());
+                    log.warn("[event-db-writer] row persist failed (type={}): {}",
+                        row.getEventType(), per.getMessage());
                 }
             }
             if (failed > 0) {

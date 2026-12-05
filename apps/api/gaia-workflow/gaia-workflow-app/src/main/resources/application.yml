@@ -58,10 +58,29 @@ agent:
       initial-backoff-ms: 1000   # 首次退避，之后按倍率指数递增
       max-backoff-ms: 45000      # 单次退避上限
       backoff-multiplier: 2.0    # 退避倍率
-      timeout-ms: 300000         # 单次模型调用超时（5 分钟）
+      # 注意语义：这是整个重试序列的总窗口（Reactor Retry.backoff().timeout()），
+      # 不是单次调用超时。agentscope 传输层自身有 5 分钟响应超时（responseTimeout，
+      # 硬编码于 HttpTransportConfig 默认值，暂未透出配置）——两者相等意味着
+      # 停滞性故障（端点不回包）第一次尝试就耗尽重试窗口，重试只对快速报错生效。
+      # 2026-12-05 黑洞端点实测：5 分钟后报 Model request timeout，llmRetries=0。
+      timeout-ms: 300000         # 重试总窗口（毫秒）
   # 跨 run 历史压缩触发线（相对窗口的百分比，10-95）：模型管理页全局设置在线覆盖（DB model.compaction）
   run:
     compaction-threshold-percent: 80
+    # run 活性看门狗：连续 N 毫秒无任何事件（token/工具/llm_end 均算活动）判定假死——
+    # 中断 run 线程强制收尾、报错落库、句柄释放。0 = 关闭。
+    # 默认 10 分钟：必须显著大于传输层单次响应超时（5 分钟），否则误杀慢调用；
+    # 背景：2026-12-05 四次 run 静默挂死 7.7 小时（本地代理重启后模型端点停滞），
+    # 数据库零痕迹，前端无限转圈。
+    liveness-timeout-ms: 600000
+    # 静默超过该时长后，看门狗每轮扫描（30s）外发一条 llm_wait 进度事件，
+    # 前端可显示「仍在执行 Ns」——消除假死感；0 = 关闭
+    liveness-warn-ms: 60000
+    # steering 收件箱过期（分钟）：run 收尾链接残留消息时，超过该时长的积压视为
+    # 对已死 run 的迟到回复，丢弃而不是链接执行。0 = 不过期
+    steering-expiry-minutes: 30
+    # 运行队列准入阈值：待执行任务达到该数直接拒绝（明确报错），不再收进看不见的队列
+    queue-reject-threshold: 8
   # ask_user 提问的挂起等待上限（秒）：全局默认，模型可用工具参数 timeoutSeconds（5-300）按次覆盖；
   # 超时自动替用户选择 recommended 选项（无则第一个），答案作为新一轮对话继续。
   # max-auto-answers：同一会话连续自动代答的上限（防「追问→超时→自答→再追问」自驱循环），

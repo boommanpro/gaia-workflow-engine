@@ -91,7 +91,10 @@ public class ToolLogRecorder implements AgentEventSink {
         try {
             persistEvent(event);
         } catch (Exception e) {
-            log.debug("[tool-log] event persist failed (ignored): {}", e.getMessage());
+            // warn 不是 debug：持久化链路异常必须可发现。2026-12-05 假死事故里事件零落库，
+            // 事后完全无法取证，根因排查只能靠推测 —— 这条日志是下次事故的第一手证据。
+            log.warn("[tool-log] event persist failed (session={} type={}): {}",
+                eventSessionKey, event.getType(), e.getMessage());
         }
     }
 

@@ -16,12 +16,14 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.PostConstruct;
 import javax.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -46,8 +48,13 @@ public class AgentSessionRunService {
         private final long startedAt;
         private final AtomicBoolean cancelled = new AtomicBoolean(false);
         private final AtomicBoolean finished = new AtomicBoolean(false);
-        /** 取消原因（user_stop / ask_handoff）：ask 交接不是异常中断，收尾呈现要区分 */
+        /** 取消原因（user_stop / ask_handoff / liveness_timeout）：ask 交接不是异常中断，收尾呈现要区分 */
         private volatile String cancelReason;
+        /** 最近一次活动时间（任意事件外发均刷新）：活性看门狗据此识别假死 run */
+        private volatile long lastProgressAt = System.currentTimeMillis();
+        /** 执行本 run 的后台线程：看门狗/用户停止据此中断卡在阻塞调用上的 run */
+        private volatile Thread workerThread;
+        private final AtomicBoolean livenessKilled = new AtomicBoolean(false);
 
         RunHandle(String runId, String sessionKey) {
             this.runId = runId;
@@ -75,13 +82,73 @@ public class AgentSessionRunService {
             return cancelReason;
         }
 
-        void cancel() {
-            cancel("user_stop");
+        /** 距上次活动静默了多少毫秒（看门狗判定假死的依据） */
+        long idleMs() {
+            return System.currentTimeMillis() - lastProgressAt;
+        }
+
+        /** 任意事件外发时刷新活动戳（BusAgentEventSink 每条事件都会调；跨包故 public） */
+        public void touchProgress() {
+            lastProgressAt = System.currentTimeMillis();
+        }
+
+        boolean isLivenessKilled() {
+            return livenessKilled.get();
+        }
+
+        void bindWorkerThread(Thread thread) {
+            this.workerThread = thread;
+        }
+
+        void releaseWorkerThread() {
+            this.workerThread = null;
         }
 
         void cancel(String reason) {
             cancelled.set(true);
             cancelReason = reason;
+        }
+
+        /**
+         * 用户停止：标记取消并立即中断绑定线程。不中断的话，卡在模型调用
+         * （agentscope 传输层 5 分钟超时）或阻塞工具上的 run 要等超时才真正退出，
+         * 停止按钮在这期间形同虚设。
+         */
+        void stopNow() {
+            cancel("user_stop");
+            interruptWorkerQuietly();
+        }
+
+        /**
+         * 活性看门狗请求击杀：句柄已结束时不动作；未绑定线程（任务仍在队列）时仅置位
+         * 标记 —— 任务起跑后引擎的取消检查会让它立即退出；已绑定线程则标记 + 中断。
+         * 返回是否实际中断了线程（看门狗据此区分「击杀」与「排队中标记」两种日志）。
+         */
+        boolean requestLivenessKill() {
+            synchronized (this) {
+                if (finished.get()) {
+                    return false;
+                }
+                livenessKilled.set(true);
+                cancel("liveness_timeout");
+                if (workerThread == null) {
+                    return false;
+                }
+                interruptWorkerQuietly();
+                return true;
+            }
+        }
+
+        private void interruptWorkerQuietly() {
+            // synchronized(this) 语义由调用方保证（stopNow 与 requestLivenessKill 都在锁内/单线程路径）
+            Thread thread = this.workerThread;
+            if (thread != null) {
+                try {
+                    thread.interrupt();
+                } catch (Exception ignored) {
+                    // 线程恰已退出：中断失败无碍，取消标记已生效
+                }
+            }
         }
 
         void markFinished() {
@@ -139,6 +206,7 @@ public class AgentSessionRunService {
     private final cn.boommanpro.gaia.workflow.infra.manage.service.AgentSessionEventService sessionEventService;
     private final SessionCompactionService compactionService;
     private final SessionEventDbWriter eventDbWriter;
+    private final cn.boommanpro.gaia.workflow.app.config.AgentProperties properties;
 
     private final ConcurrentMap<String, RunHandle> runs = new ConcurrentHashMap<>();
     /** 会话级 steering 收件箱：run 进行中的新消息在 turn 边界注入；run 结束后残留消息链接成新 run */
@@ -169,7 +237,8 @@ public class AgentSessionRunService {
                                   cn.boommanpro.gaia.workflow.infra.manage.service.AgentSessionEventService sessionEventService,
                                   SessionCompactionService compactionService,
                                   cn.boommanpro.gaia.workflow.infra.manage.service.AgentToolCallLogService toolCallLogService,
-                                  SessionEventDbWriter eventDbWriter) {
+                                  SessionEventDbWriter eventDbWriter,
+                                  cn.boommanpro.gaia.workflow.app.config.AgentProperties properties) {
         this.executionRouter = executionRouter;
         this.draftService = draftService;
         this.eventBus = eventBus;
@@ -180,11 +249,64 @@ public class AgentSessionRunService {
         this.compactionService = compactionService;
         this.toolCallLogService = toolCallLogService;
         this.eventDbWriter = eventDbWriter;
+        this.properties = properties;
+    }
+
+    /**
+     * run 活性看门狗：30s 扫一遍活跃 run。假死 run（模型端点停滞 / 工具挂死）不会自己
+     * 报错 —— 引擎里的取消标记只在事件到达时轮询，卡在阻塞调用上时永远轮不到；
+     * 唯一兜底是 STREAM_TIMEOUT 30 分钟，期间用户只看到无限转圈。
+     * 看门狗据此做两件事：静默超阈值外发 llm_wait 进度事件（消除假死感）；
+     * 静默超时中断 run 线程强制收尾（句柄释放、报错落库、steering 收件箱由收尾链消费）。
+     * 背景：2026-12-05 会话 4c83b45d/bcce67c3 四次 run 静默挂死 7.7 小时，数据库零痕迹。
+     */
+    private final java.util.concurrent.ScheduledExecutorService livenessWatchdog =
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "run-liveness-watchdog");
+            t.setDaemon(true);
+            return t;
+        });
+
+    @PostConstruct
+    public void startLivenessWatchdog() {
+        livenessWatchdog.scheduleWithFixedDelay(this::watchdogSweep, 30, 30, TimeUnit.SECONDS);
+    }
+
+    /** 看门狗单次扫描（包级可见供测试）：击杀超时 run / 给长静默 run 发进度事件 */
+    void watchdogSweep() {
+        long timeoutMs = properties.getRun().getLivenessTimeoutMs();
+        long warnMs = properties.getRun().getLivenessWarnMs();
+        if (timeoutMs <= 0) {
+            return;
+        }
+        for (RunHandle handle : runs.values()) {
+            if (handle.isFinished()) {
+                continue;
+            }
+            long idle = handle.idleMs();
+            if (idle >= timeoutMs) {
+                boolean killed = handle.requestLivenessKill();
+                if (killed) {
+                    log.warn("[session-run] liveness watchdog killed session={} runId={} idleMs={} (no events for {}s)",
+                        handle.getSessionKey(), handle.getRunId(), idle, idle / 1000);
+                } else if (handle.isLivenessKilled()) {
+                    // 已标记但任务仍在队列里没起线程：runAsync 起跑时看到取消标记即早退
+                    log.info("[session-run] liveness kill on queued run session={} runId={}",
+                        handle.getSessionKey(), handle.getRunId());
+                }
+            } else if (warnMs > 0 && idle >= warnMs) {
+                eventBus.publish(handle.getSessionKey(), "llm_wait", new JSONObject()
+                    .set("runId", handle.getRunId())
+                    .set("idleMs", idle)
+                    .set("message", "仍在执行，已 " + (idle / 1000) + " 秒无输出"));
+            }
+        }
     }
 
     @PreDestroy
     public void destroy() {
         executor.shutdown();
+        livenessWatchdog.shutdownNow();
     }
 
     // ---------------- 运行入口 ----------------
@@ -230,6 +352,16 @@ public class AgentSessionRunService {
                     new JSONObject().set("content", message).set("runId", existing.getRunId()));
                 log.info("[session-run] steering queued session={} activeRun={}", sessionKey, existing.getRunId());
                 return StartResult.accepted(sessionKey, existing.getRunId());
+            }
+
+            // 队列准入：待执行任务超过阈值直接拒绝（明确报错），而不是收进看不见的队列。
+            // 排队中的任务无任何反馈，用户侧表现为「发送成功但永远没有下文」——假死形态之一。
+            // 拒绝必须发生在消息入库之前，否则用户消息落了库却没有对应 run。阈值 ≤0 = 关闭准入。
+            int pending = executor.getQueue().size();
+            if (isQueueSaturated(pending, properties.getRun().getQueueRejectThreshold())) {
+                log.warn("[session-run] rejected session={} (queue depth {} >= threshold {})",
+                    sessionKey, pending, properties.getRun().getQueueRejectThreshold());
+                return StartResult.conflict("系统繁忙：运行队列已满，请稍后重试");
             }
 
             ensureSession(sessionKey, message);
@@ -333,7 +465,7 @@ public class AgentSessionRunService {
         }
         RunHandle handle = runs.get(sessionKey);
         if (handle != null && !handle.isFinished()) {
-            handle.cancel(reason);
+            handle.stopNow();
             eventBus.setState(sessionKey, new JSONObject()
                 .set("status", "stopped")
                 .set("phase", "stopped")
@@ -411,6 +543,10 @@ public class AgentSessionRunService {
 
     private void runAsync(String sessionKey, String message, String pageContext, String locale,
                           String agentId, RunHandle handle, boolean persistedUserMessage) {
+        // 清掉可能残留的中断标记（看门狗偶发中断到刚取到任务的池线程时，标记会带进新任务）
+        Thread.interrupted();
+        handle.bindWorkerThread(Thread.currentThread());
+        handle.touchProgress();
         // 调用日志录制器：旁路记录 llm_end / tool_call / tool_result，结束后并入 debug_data（会话审查数据源）
         ToolLogRecorder recorder = new ToolLogRecorder(
             new BusAgentEventSink(sessionKey, eventBus, handle), sessionService,
@@ -457,8 +593,18 @@ public class AgentSessionRunService {
         }
         result = executionRouter.run(request, sink);
 
-            if (!handle.isCancelled()) {
-                if (result.isError()) {
+            // 活性看门狗击杀：引擎被中断后返回的 result 是 interrupted 语义，
+            // 这里必须以 error 口径对外呈现（用户要知道 run 是被系统终止的，而不是悄悄停了）
+            boolean livenessKill = handle.isLivenessKilled();
+            if (!handle.isCancelled() || livenessKill) {
+                if (livenessKill) {
+                    String errorText = "运行长时间无进展（超过 "
+                        + (properties.getRun().getLivenessTimeoutMs() / 1000)
+                        + " 秒无任何事件），已被系统自动终止。可重发消息重试；若持续失败请检查模型服务。";
+                    persistRunError(sessionKey, errorText);
+                    eventBus.publish(sessionKey, "error",
+                        new JSONObject().set("message", errorText));
+                } else if (result.isError()) {
                     String errorText = result.getErrorMessage() != null ? result.getErrorMessage() : "未知错误";
                     // 失败要落消息：否则用户切走再回来/刷新后，失败原因凭空消失，界面只剩沉默
                     persistRunError(sessionKey, errorText);
@@ -502,13 +648,20 @@ public class AgentSessionRunService {
             }
         } catch (Exception e) {
             log.error("[session-run] run failed session={} runId={}", sessionKey, handle.getRunId(), e);
-            if (!handle.isCancelled()) {
-                String errorText = e.getMessage() != null ? e.getMessage() : "运行异常";
+            // 看门狗击杀会让阻塞调用抛中断异常走到这里：取消标记虽已置位，报错仍要对外呈现
+            if (!handle.isCancelled() || handle.isLivenessKilled()) {
+                String errorText = handle.isLivenessKilled()
+                    ? "运行长时间无进展（超过 "
+                        + (properties.getRun().getLivenessTimeoutMs() / 1000)
+                        + " 秒无任何事件），已被系统自动终止。可重发消息重试；若持续失败请检查模型服务。"
+                    : (e.getMessage() != null ? e.getMessage() : "运行异常");
                 persistRunError(sessionKey, errorText);
                 eventBus.publish(sessionKey, "error",
                     new JSONObject().set("message", errorText));
             }
         } finally {
+            // 释放线程绑定：看门狗的原子击杀据此判定「线程已还池」，不再误中断池线程
+            handle.releaseWorkerThread();
             // run_end 终态事件（dsh 崩溃恢复依赖）：先落日志再收尾，
             // 启动归位组件据此区分「正常结束」与「进程死亡时仍在跑」。
             // 正常路径已在 done 前发过；这里兜底覆盖 stop/异常路径（此时 done 已发，尽力补记）。
@@ -565,7 +718,8 @@ public class AgentSessionRunService {
     private boolean emitRunEnd(String sessionKey, RunHandle handle, AgentRunResult result,
                                ToolLogRecorder recorder) {
         try {
-            String outcome = handle.isCancelled() ? "stopped"
+            String outcome = handle.isLivenessKilled() ? "error"
+                : handle.isCancelled() ? "stopped"
                 : (result != null && result.isError() ? "error" : "done");
             JSONObject runEnd = new JSONObject()
                 .set("outcome", outcome)
@@ -643,7 +797,8 @@ public class AgentSessionRunService {
             if (inbox == null) {
                 return;
             }
-            java.util.List<cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message> remaining = inbox.drain();
+            java.util.List<cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message> remaining =
+                filterExpiredSteering(sessionKey, inbox.drain());
             if (remaining.isEmpty()) {
                 steeringInboxes.remove(sessionKey, inbox);
                 return;
@@ -666,6 +821,36 @@ public class AgentSessionRunService {
 
     /** 会话级串行锁：startRun 的入队 / run 收尾摘除 / chainSteering 三者互斥 */
     private final ConcurrentMap<String, Object> sessionLocks = new ConcurrentHashMap<>();
+
+    /** 队列准入判定（包级可见供测试）：threshold ≤0 = 关闭；否则 pending ≥ threshold 即拒绝 */
+    static boolean isQueueSaturated(int pendingTasks, int threshold) {
+        return threshold > 0 && pendingTasks >= threshold;
+    }
+
+    /**
+     * steering 过期过滤（包级可见供测试）：僵尸 run 被看门狗击杀后，收件箱积压
+     * 是用户对着假死界面的多次重发 —— 链接执行会把陈年消息突然全部跑一遍。
+     * 超过 steering-expiry-minutes 的消息直接丢弃（消息本体仍在会话历史里可见）。
+     */
+    java.util.List<cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message> filterExpiredSteering(
+        String sessionKey,
+        java.util.List<cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message> messages) {
+        long expiryMs = java.util.concurrent.TimeUnit.MINUTES.toMillis(properties.getRun().getSteeringExpiryMinutes());
+        if (expiryMs <= 0) {
+            return messages;
+        }
+        java.util.List<cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message> fresh = new java.util.ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (cn.boommanpro.gaia.workflow.app.agent.core.SteeringInbox.Message m : messages) {
+            if (m.isExpired(expiryMs, now)) {
+                log.warn("[session-run] steering expired (queued {} min ago), dropped session={}: {}",
+                    (System.currentTimeMillis() - m.enqueuedAt) / 60000, sessionKey, m.content);
+            } else {
+                fresh.add(m);
+            }
+        }
+        return fresh;
+    }
 
     private Object sessionLock(String sessionKey) {
         return sessionLocks.computeIfAbsent(sessionKey, k -> new Object());

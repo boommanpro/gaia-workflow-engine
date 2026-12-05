@@ -92,6 +92,24 @@ public class AgentProperties {
         private int noProgressTurnLimit = 8;
         /** 跨 run 历史压缩触发线（相对 contextWindow 的百分比；DB model.compaction 可在线覆盖） */
         private int compactionThresholdPercent = 80;
+        /**
+         * run 活性看门狗超时（毫秒）：连续 N 毫秒无任何事件（token/工具/llm_end 均算活动）
+         * 判定假死 —— 中断 run 线程强制收尾，句柄释放、报错落库。0 = 关闭。
+         * 10 分钟默认：深思考模型（reasoning 首 token 前）与长工具（整流试跑）都可能静默数分钟，
+         * 阈值必须显著大于 agentscope 传输层单次响应超时（5 分钟），否则误杀慢调用。
+         * 背景：2026-12-05 会话 4c83b45d/bcce67c3 实测 4 次 run 全部静默挂死 7.7 小时
+         * （本地代理重启后模型端点停滞），期间零事件零报错，前端只看到无限转圈。
+         */
+        private long livenessTimeoutMs = 600_000;
+        /** 静默超过该时长后，看门狗周期性外发 llm_wait 进度事件（前端可显示「仍在执行 Ns」，消除假死感） */
+        private long livenessWarnMs = 60_000;
+        /** steering 收件箱过期（分钟）：run 收尾链接残留消息时，超过该时长的积压视为对已死
+         * run 的迟到回复，丢弃而不是链接执行 —— 否则看门狗击杀僵尸 run 后会把陈年消息突然跑一遍 */
+        private int steeringExpiryMinutes = 30;
+        /** 运行队列准入阈值：待执行任务数达到该值时直接拒绝（accepted=false + 明确报错）。
+         * 队列内任务无任何反馈，是「聊天假死而列表正常」的形态之一；收窄队列让拒绝发生在
+         * 用户发消息的那一刻，而不是无限排队。 */
+        private int queueRejectThreshold = 8;
     }
 
     /**

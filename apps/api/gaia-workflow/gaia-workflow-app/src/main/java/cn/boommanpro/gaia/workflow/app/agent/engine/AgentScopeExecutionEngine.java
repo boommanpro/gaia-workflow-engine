@@ -287,7 +287,9 @@ public class AgentScopeExecutionEngine implements AgentExecutionEngine {
             row.setCreatedAt(LocalDateTime.now().toString());
             llmCallLogService.save(row);
         } catch (Exception e) {
-            log.debug("[agentscope-engine] llm call log persist failed: {}", e.getMessage());
+            // warn 不是 debug：模型调用账本是排障的第一证据源（2026-12-05 假死事故教训）
+            log.warn("[agentscope-engine] llm call log persist failed (model={} status={}): {}",
+                rec.model, rec.status, e.getMessage());
         }
     }
 
