@@ -17,6 +17,7 @@ import { useSyncExternalStore } from 'react';
 import { nanoid } from 'nanoid';
 
 import { WorkflowDocument } from './workflow-document';
+import { contentFingerprint } from './fingerprint';
 import {
   computeSnapshotDelta,
   hasStructuralDelta,
@@ -48,6 +49,12 @@ export interface WorkflowMeta {
    * 必须如实反映；快照历史仍不记纯布局（避免历史被拖动刷屏）。
    */
   dirtySinceSave?: boolean;
+  /**
+   * 最近一次「本地内容 = 服务端草稿」时的内容指纹（markSaved / keepClean 应用时记录）。
+   * 「未保存」由内容比较派生（hasUnsyncedChanges），而不是只看上面的开关：
+   * 开关会被回调回声、表单规整、服务端内容重放污染成假阳性。
+   */
+  syncedFingerprint?: string;
   updatedAt?: number;
 }
 
@@ -125,6 +132,18 @@ class WorkflowDocumentStore {
   private pendingAiChange: { reason: SnapshotReason } | null = null;
 
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** 当前文档的内容指纹缓存：doc 是不可变对象，引用不变就不必重新序列化 */
+  private fingerprintCache: { doc: WorkflowDocument; value: string } | null = null;
+
+  private currentFingerprint(): string {
+    const doc = this.state.doc;
+    const cached = this.fingerprintCache;
+    if (cached && cached.doc === doc) return cached.value;
+    const value = contentFingerprint(doc.toJSON());
+    this.fingerprintCache = { doc, value };
+    return value;
+  }
 
   // ---------------- React 绑定 ----------------
 
@@ -357,16 +376,25 @@ class WorkflowDocumentStore {
     if (doc === this.state.doc) return; // 无变更
 
     // 未保存标记：用户/AI 来源都算（含纯布局——拖完不保存就丢，必须如实显示）；
-    // keepClean（应用服务端权威内容：恢复/对齐/增量对账）与系统加载不算——
-    // 此刻本地内容就等于服务端草稿，「未保存」不成立。快照仍跳过纯布局，两件事分开。
+    // keepClean（应用服务端权威内容）与系统加载（导入/载入版本）不算——
+    // 此刻本地内容就是权威内容，顺带把它记成同步基线。
+    // 快照仍跳过纯布局，两件事分开。
+    const authoritative = change.keepClean === true || change.source === 'system';
     const affectsContent = change.source !== 'system' && !change.keepClean;
+    // 权威内容写入时顺手缓存指纹：紧随其后的未保存判定不必再整份序列化
+    const syncedFingerprint = authoritative ? contentFingerprint(doc.toJSON()) : null;
+    if (syncedFingerprint) this.fingerprintCache = { doc, value: syncedFingerprint };
     this.state = {
       ...this.state,
       doc,
       meta: {
         ...this.state.meta,
         updatedAt: Date.now(),
-        ...(affectsContent ? { dirtySinceSave: true } : {}),
+        ...(syncedFingerprint
+          ? { dirtySinceSave: false, syncedFingerprint }
+          : affectsContent
+            ? { dirtySinceSave: true }
+            : {}),
       },
       lastChange: change,
       revision: this.state.revision + 1,
@@ -502,6 +530,7 @@ class WorkflowDocumentStore {
         ...meta,
         savedDsl: dsl,
         savedDslJson: JSON.stringify(dsl),
+        syncedFingerprint: contentFingerprint(dsl),
         dirtySinceSave: false,
         updatedAt: Date.now(),
       },
@@ -575,6 +604,20 @@ class WorkflowDocumentStore {
   }
 
   // ---------------- 派生 ----------------
+
+  /**
+   * 本地内容是否确有「尚未同步到服务端草稿」的修改。
+   * 以内容指纹与同步基线比较：脏标记只是触发器，画布回声/表单规整/服务端内容
+   * 重放都可能让它残留为 true；内容与服务端一致时就不该提示「未保存」。
+   * 没有基线（从未与服务端对齐过）时退回脏标记语义。
+   */
+  hasUnsyncedChanges(): boolean {
+    const doc = this.state.doc;
+    if (doc.isEmpty) return false;
+    const baseline = this.state.meta.syncedFingerprint;
+    if (!baseline) return this.state.meta.dirtySinceSave === true;
+    return this.currentFingerprint() !== baseline;
+  }
 
   get isDirty(): boolean {
     const { savedDslJson } = this.state.meta;

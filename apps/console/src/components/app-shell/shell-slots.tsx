@@ -13,6 +13,12 @@ export interface ShellPageState {
   inspectorAvailable: boolean;
   inspectorOpen: boolean;
   toggleInspector: () => void;
+  /**
+   * 本次展开是否是自动展开（产物到达时页面代用户打开）。
+   * 自动展开跳过宽度动画：滑入会把对话列挤窄、画布容器尺寸连续变化，
+   * 而用户并没有触发这次「打开」，看起来就是一次无故的抖动。
+   */
+  inspectorAutoOpen?: boolean;
 }
 
 export interface ShellSlots {
@@ -39,6 +45,8 @@ export interface ShellPageProps {
   inspectorAvailable?: boolean;
   /** 右栏是否展开 */
   inspectorOpen?: boolean;
+  /** 本次展开由页面自动触发（产物到达）：外壳据此跳过宽度动画 */
+  inspectorAutoOpen?: boolean;
   /** 顶栏按钮 / 快捷键 / 拖到阈值折叠时调用 */
   onToggleInspector?: () => void;
 }
@@ -51,6 +59,7 @@ export const ShellPage: React.FC<ShellPageProps> = ({
   inspector,
   inspectorAvailable = false,
   inspectorOpen = false,
+  inspectorAutoOpen = false,
   onToggleInspector,
 }) => {
   const slots = useContext(ShellSlotsContext);
@@ -63,8 +72,8 @@ export const ShellPage: React.FC<ShellPageProps> = ({
   const toggleInspector = useCallback(() => toggleRef.current?.(), []);
 
   useEffect(() => {
-    setPage({ inspectorAvailable, inspectorOpen, toggleInspector });
-  }, [setPage, inspectorAvailable, inspectorOpen, toggleInspector]);
+    setPage({ inspectorAvailable, inspectorOpen, inspectorAutoOpen, toggleInspector });
+  }, [setPage, inspectorAvailable, inspectorOpen, inspectorAutoOpen, toggleInspector]);
   useEffect(() => () => setPage(null), [setPage]);
 
   return (

@@ -219,6 +219,7 @@ export const AppShell: React.FC<AppShellProps> = ({ rail, children }) => {
       next &&
       prev.inspectorAvailable === next.inspectorAvailable &&
       prev.inspectorOpen === next.inspectorOpen &&
+      prev.inspectorAutoOpen === next.inspectorAutoOpen &&
       prev.toggleInspector === next.toggleInspector
         ? prev
         : next
@@ -241,6 +242,8 @@ export const AppShell: React.FC<AppShellProps> = ({ rail, children }) => {
   const hasInspector = page?.inspectorAvailable ?? false;
   const showInspector = hasInspector && (page?.inspectorOpen ?? false);
   const toggleInspector = page?.toggleInspector;
+  /** 自动展开（产物到达）不播宽度动画：这次「打开」不是用户动作，滑入会挤窄对话列 */
+  const inspectorAutoOpen = showInspector && (page?.inspectorAutoOpen ?? false);
   const railVisible = narrow ? drawerOpen : !railHidden;
 
   const toggleRail = useCallback(() => {
@@ -389,7 +392,11 @@ export const AppShell: React.FC<AppShellProps> = ({ rail, children }) => {
         width: showInspector ? inspectorWidthPx : 0,
         flexShrink: 0,
         visibility: showInspector ? 'visible' : 'hidden',
-        transition: panelTransition('width', showInspector, dragging === 'inspector'),
+        transition: panelTransition(
+          'width',
+          showInspector,
+          dragging === 'inspector' || inspectorAutoOpen
+        ),
       };
 
   return (

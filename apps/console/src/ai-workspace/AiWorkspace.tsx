@@ -16,7 +16,7 @@ import { useDocumentTitle } from '../hooks/use-document-title';
 import { useWorkflowDocumentState } from '../document';
 import { ShellPage, NARROW_BREAKPOINT } from '../components/app-shell';
 import { useRuntime } from '../agent/runtime/store';
-import { loadVersionIntoSessionCanvas } from '../agent/canvas-draft-sync';
+import { hasUnsyncedLocalEdits, loadVersionIntoSessionCanvas } from '../agent/canvas-draft-sync';
 import { HeadlessCanvasBridge } from './HeadlessCanvasBridge';
 import { TrajectoryPanel } from './components/TrajectoryPanel';
 import { TodoCard, extractLatestTodoSteps } from './components/TodoCard';
@@ -69,6 +69,8 @@ export const AiWorkspace: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(
     () => hasArtifact && window.innerWidth >= NARROW_BREAKPOINT
   );
+  /** 当前展开是否由页面自动触发（产物到达）：外壳据此跳过宽度滑入动画 */
+  const [inspectorAutoOpen, setInspectorAutoOpen] = useState<boolean>(false);
   const userToggledRef = useRef(false);
   /** 对话区视图（dsh 式：对话 | Trajectory），切会话不重置 —— Trajectory 是查看视角不是会话状态 */
   const [chatView, setChatView] = useState<'chat' | 'trajectory'>('chat');
@@ -87,7 +89,9 @@ export const AiWorkspace: React.FC = () => {
   // 新建任务/切到无产物的会话自动收起；用户手动开过后（toggled）交给用户
   useEffect(() => {
     if (userToggledRef.current) return;
-    setInspectorOpen(hasArtifact && window.innerWidth >= NARROW_BREAKPOINT);
+    const auto = hasArtifact && window.innerWidth >= NARROW_BREAKPOINT;
+    setInspectorAutoOpen(auto);
+    setInspectorOpen(auto);
   }, [hasArtifact]);
 
   // ---------- 会话与 URL 双向对齐 ----------
@@ -173,10 +177,12 @@ export const AiWorkspace: React.FC = () => {
   }, [streaming]);
   const closeInspector = () => {
     userToggledRef.current = true;
+    setInspectorAutoOpen(false);
     setInspectorOpen(false);
   };
   // 顶栏右侧 PanelRight（⌘.）：展开时默认落到产物；已展开则整体收起
   const toggleInspectorFromShell = () => {
+    setInspectorAutoOpen(false);
     setInspectorOpen((prev) => {
       if (prev) {
         userToggledRef.current = true;
@@ -299,7 +305,7 @@ export const AiWorkspace: React.FC = () => {
                 >
                   <IconHistory size="small" />
                   {t('chat.historyTitle')}
-                  {meta.dirtySinceSave === true && (
+                  {hasUnsyncedLocalEdits() && (
                     <span
                       aria-hidden
                       title={t('editor.unsavedHint')}
@@ -321,6 +327,7 @@ export const AiWorkspace: React.FC = () => {
         inspector={inspectorOpen ? <ArtifactPanel onCollapse={closeInspector} /> : undefined}
         inspectorAvailable
         inspectorOpen={inspectorOpen}
+        inspectorAutoOpen={inspectorAutoOpen}
         onToggleInspector={toggleInspectorFromShell}
       >
         {/* 消息区：dsh 式视图标签（对话 | Trajectory）——同一会话的两种投影，互斥切换。

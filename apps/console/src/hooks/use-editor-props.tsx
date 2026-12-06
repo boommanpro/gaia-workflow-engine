@@ -25,6 +25,7 @@ import { createFreeGroupPlugin } from '@flowgram.ai/free-group-plugin';
 import { createContainerNodePlugin } from '@flowgram.ai/free-container-plugin';
 
 import { restoreViewportIfSameContent, startViewportTracking } from '../utils/viewport-restore';
+import { nodeLayerSignature, whenLayoutSettled } from '../utils/canvas-viewport';
 import { getApiBaseUrl } from '../utils/apiConfig';
 import { canContainNode, onDragLineEnd } from '../utils';
 import { FlowDocumentJSON, FlowNodeMeta, FlowNodeRegistry } from '../typings';
@@ -71,25 +72,66 @@ const flushCanvasChange = debounce(() => {
  * 同一条管线只收敛一次（守卫挂管线实例上，重挂风暴/StrictMode 重放各自重置）：
  *  · 已恢复用户视口（__didRestoreViewport）→ 不再 fitView，尊重用户缩放；
  *  · 没有可恢复的视口（首次进入 / 内容已变 / 未 attach store 的预览画布）→ fitView。
+ *
+ * 抖动治理（2026-12-06）：onLoad 触发时节点还没渲染出真实尺寸（容器节点实测
+ * 91×56 → 551×208），此刻 fitView 算出来的比例会在下一帧被推翻，画面整体跳一下。
+ * 因此先把画布藏起来，等节点层尺寸连续两帧稳定（或超时兜底）后再适配并对用户显形。
  */
+function canvasRootOf(ctx: FreeLayoutPluginContext): HTMLElement | undefined {
+  return (ctx as unknown as { playground?: { node?: HTMLElement } }).playground?.node;
+}
+
+function nodesLayerOf(root: HTMLElement | undefined): Element | null {
+  return root?.querySelector('.gedit-flow-nodes-layer') ?? null;
+}
+
+/** 隐藏画布（仅首次；已显形的画布不再重复隐藏，避免用户视口被吞掉） */
+function hideCanvas(ctx: FreeLayoutPluginContext): HTMLElement | undefined {
+  const root = canvasRootOf(ctx);
+  if (root && root.style.visibility !== 'hidden') root.style.visibility = 'hidden';
+  return root;
+}
+
 function convergeViewportOnce(ctx: FreeLayoutPluginContext, readonly: boolean): void {
-  const flag = ctx as { __didInitialFitView?: boolean };
+  const flag = ctx as {
+    __didInitialFitView?: boolean;
+    __didRestoreViewport?: boolean;
+    __didRevealCanvas?: boolean;
+  };
   if (flag.__didInitialFitView) return;
   flag.__didInitialFitView = true;
-  if ((ctx as { __didRestoreViewport?: boolean }).__didRestoreViewport) return;
-  // ctx.tools.autoLayout(); // init auto layout
-  ctx.tools.fitView(false);
-  if (readonly) {
-    // 只读=列表卡片里的缩略预览：卡片首帧尺寸往往还没稳定（图片/字体回流），
-    // 立即 fit 会算错比例，导致节点跑到可视区外。延迟再适配一次。
-    setTimeout(() => {
-      try {
-        ctx.tools.fitView(false);
-      } catch {
-        /* 编辑器可能已卸载 */
-      }
-    }, 180);
+
+  const root = hideCanvas(ctx);
+  const restored = Boolean(flag.__didRestoreViewport);
+  const reveal = () => {
+    if (flag.__didRevealCanvas) return;
+    flag.__didRevealCanvas = true;
+    if (root) root.style.visibility = '';
+  };
+  const converge = () => {
+    if (!ctx.document?.disposed && !restored) {
+      ctx.tools.fitView(false);
+    }
+    reveal();
+    if (readonly) {
+      // 只读=列表卡片里的缩略预览：卡片容器首帧尺寸往往还没稳定（图片/字体回流），
+      // 显形后再适配一次。
+      setTimeout(() => {
+        try {
+          if (!ctx.document?.disposed) ctx.tools.fitView(false);
+        } catch {
+          /* 编辑器可能已卸载 */
+        }
+      }, 180);
+    }
+  };
+
+  const hasNodes = (ctx.document?.toJSON?.().nodes?.length ?? 0) > 0;
+  if (!hasNodes) {
+    converge();
+    return;
   }
+  whenLayoutSettled(() => nodeLayerSignature(nodesLayerOf(root)), converge);
 }
 
 export function useEditorProps(

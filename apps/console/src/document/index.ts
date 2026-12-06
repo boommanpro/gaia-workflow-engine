@@ -6,6 +6,8 @@
  */
 export * from './types';
 export * from './workflow-document';
+export * from './fingerprint';
+export * from './structure';
 export * from './render-compat';
 export * from './validate';
 export * from './history';

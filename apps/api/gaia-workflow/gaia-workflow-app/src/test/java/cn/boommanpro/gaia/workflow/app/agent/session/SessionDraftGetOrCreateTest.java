@@ -42,4 +42,20 @@ class SessionDraftGetOrCreateTest {
         assertEquals(0, service.get("s-share").getJSONArray("edges").size(),
             "deleteNode 必须级联删除连线");
     }
+
+    @Test
+    @DisplayName("GET /document 视图携带草稿绑定的工作流编码，且不泄漏内部 _meta")
+    void publicDocWithVersionExposesBoundCode() {
+        SessionWorkflowDraftService service = new SessionWorkflowDraftService(new SessionArtifactStore(org.mockito.Mockito.mock(AgentArtifactService.class), null), org.mockito.Mockito.mock(SessionWorkflowStore.class), new SessionEventBus());
+        service.addNode("s-bind", new JSONObject().set("type", "start"));
+
+        JSONObject pushed = service.push("s-bind", service.publicDoc("s-bind"), "wf_demo", 3L);
+        assertTrue(pushed.getBool("success", false), "草稿推送必须成功");
+
+        JSONObject doc = service.publicDocWithVersion("s-bind");
+        assertEquals("wf_demo", doc.getStr("boundCode"),
+            "绑定码必须随文档返回：前端刷新/切回会话后靠它恢复保存目标");
+        assertFalse(doc.containsKey("_meta"), "对外文档不得携带内部 _meta");
+        assertNotNull(doc.get("version"), "必须携带广播版本号");
+    }
 }

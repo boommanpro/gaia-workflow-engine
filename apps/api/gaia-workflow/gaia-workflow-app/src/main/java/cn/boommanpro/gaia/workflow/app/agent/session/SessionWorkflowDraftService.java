@@ -710,10 +710,14 @@ public class SessionWorkflowDraftService {
         return withoutMeta(get(sessionKey));
     }
 
-    /** 对外文档 + 当前广播版本（GET /document 用；返回副本，不污染草稿缓存） */
+    /** 对外文档 + 当前广播版本 + 草稿绑定的工作流编码（GET /document 用；返回副本，不污染草稿缓存） */
     public JSONObject publicDocWithVersion(String sessionKey) {
         JSONObject doc = new JSONObject(publicDoc(sessionKey).toString());
         doc.set("version", getBroadcastVersion(sessionKey));
+        // 绑定码随文档返回：前端刷新/切回会话后靠它恢复「保存为版本」的默认目标与历史面板，
+        // 不再只依赖前端 localStorage 的会话↔工作流映射（换设备/清缓存即丢）。
+        String boundCode = getBoundCode(sessionKey);
+        doc.set("boundCode", boundCode != null ? boundCode : "");
         return doc;
     }
 

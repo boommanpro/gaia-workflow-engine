@@ -31,6 +31,7 @@ import {
   useWorkflowDocumentState,
   applyRenderCompat,
   canvasContentKey,
+  structureKeyOfDsl,
   versionContentKey,
 } from './document';
 import { DemoTools } from './components/tools';
@@ -57,10 +58,18 @@ import { serializeCanvasJSON } from './utils/canvas-serialize';
 /**
  * 审计 A5：编辑器（正式/模板两入口）离开前的脏守卫。
  * SPA 导航不触发 beforeunload，未保存修改必须在跳转前确认。
+ * onDiscard：用户选择「放弃修改」时的清理回调（仅编辑器页需要，模板页不传）。
  */
-const leaveEditorWithDirtyGuard = (navigate: NavigateFunction, target: string): void => {
-  const leave = () => navigate(target);
-  if (workflowDocumentStore.getSnapshot().meta.dirtySinceSave !== true) {
+const leaveEditorWithDirtyGuard = (
+  navigate: NavigateFunction,
+  target: string,
+  onDiscard?: () => void
+): void => {
+  const leave = () => {
+    onDiscard?.();
+    navigate(target);
+  };
+  if (!hasUnsyncedLocalEdits()) {
     leave();
     return;
   }
@@ -306,6 +315,8 @@ export const Editor = () => {
                 kind: 'replace',
                 source: 'system',
                 reason: 'import',
+                // 恢复的是服务端权威草稿：本地即服务端，不算未保存
+                keepClean: true,
               });
               // 归属会话显式写回：手改自动同步（resolveDraftTargetSession）与切会话冲刷都靠它定位
               workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: handoffSession });
@@ -403,21 +414,7 @@ export const Editor = () => {
   // AI 连续变更（document 事件洪峰）走 1.2s 尾沿去抖：一次搭建高峰只重挂一次，
   // 而不是每个节点变更重挂一只完整编辑器（连环重挂曾是编辑器页卡死的直接来源）。
   useEffect(() => {
-    const structureKeyOf = (dsl: any): string => {
-      if (!dsl || !Array.isArray(dsl.nodes)) return 'empty';
-      const nodes = dsl.nodes
-        .map((n: any) => n.id)
-        .sort()
-        .join(',');
-      const edges = Array.isArray(dsl.edges)
-        ? dsl.edges
-            .map((e: any) => `${e.sourceNodeID}->${e.targetNodeID}`)
-            .sort()
-            .join(',')
-        : '';
-      return `${nodes}|${edges}`;
-    };
-    let lastKey = structureKeyOf(workflowDocumentStore.getSnapshot().doc.toJSON());
+    let lastKey = structureKeyOfDsl(workflowDocumentStore.getSnapshot().doc.toJSON());
     const applyNow = () => {
       // 拖拽放置进行中不做整份重挂：加载期的对齐重挂会吞掉刚从左侧面板拖入、
       // 尚未同步进 store 的节点（表现为「首次拖入一闪就消失」，2026-11-05 用户反馈）。
@@ -431,12 +428,12 @@ export const Editor = () => {
         return;
       }
       const dsl = workflowDocumentStore.getSnapshot().doc.toJSON();
-      lastKey = structureKeyOf(dsl);
+      lastKey = structureKeyOfDsl(dsl);
       // store 结构与画布当前内容一致时不重挂：打开工作流时，加载回写/草稿恢复
       // 写进 store 的常是画布已有的同一份结构，重挂只会让整个编辑器无故重建一次
       // （表现为打开 1~2 秒后页面又「刷新」了一下）。数据级差异由 canvas-sync
       // 增量补丁负责，只有结构相对画布真的变了才走这里的整份重挂。
-      if (structureKeyOf(workflowDataRef.current) === lastKey) return;
+      if (structureKeyOfDsl(workflowDataRef.current) === lastKey) return;
       setWorkflowData(dsl);
       setRemountKey((k) => k + 1);
     };
@@ -453,7 +450,7 @@ export const Editor = () => {
       }, 1200);
     };
     // 订阅建立时 store 可能已经先一步拿到了数据（后端加载竞态）：立即对齐一次
-    const currentKey = structureKeyOf(workflowDataRef.current);
+    const currentKey = structureKeyOfDsl(workflowDataRef.current);
     if (currentKey !== lastKey && lastKey !== 'empty') {
       applyNow();
     }
@@ -461,7 +458,7 @@ export const Editor = () => {
       const snap = workflowDocumentStore.getSnapshot();
       const change = snap.lastChange;
       if (change && change.source === 'user' && change.reason !== 'rollback') return;
-      const nextKey = structureKeyOf(snap.doc.toJSON());
+      const nextKey = structureKeyOfDsl(snap.doc.toJSON());
       if (nextKey === lastKey) return;
       syncFromStore(nextKey);
     });
@@ -472,10 +469,10 @@ export const Editor = () => {
   }, []);
 
   // 未保存守卫：刷新/关闭页面前浏览器原生确认（保存制下未保存修改刷新即丢，
-  // 必须在离开前给一次反悔机会）。实时读 store，无依赖。
+  // 必须在离开前给一次反悔机会）。按内容与服务端基线比较，避免回调回声误报。
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (workflowDocumentStore.getSnapshot().meta.dirtySinceSave === true) {
+      if (hasUnsyncedLocalEdits()) {
         e.preventDefault();
         e.returnValue = '';
       }
@@ -488,7 +485,7 @@ export const Editor = () => {
     async (versionId: number) => {
       try {
         // 审计 A6：载入旧版本会整体替换画布并清除脏标记，未保存修改必须先确认
-        if (workflowDocumentStore.getSnapshot().meta.dirtySinceSave === true) {
+        if (hasUnsyncedLocalEdits()) {
           const proceed = await new Promise<boolean>((resolve) => {
             appConfirm({
               title: t('editor.dirtySwitchTitle'),
@@ -525,10 +522,10 @@ export const Editor = () => {
     ...useEditorProps(workflowData, nodeRegistries),
     background: getEditorPrefs().canvasBg === 'dots',
   };
-  const { snapshots, meta: documentMeta } = useWorkflowDocumentState();
-  // 页签标题：工作流名；有未保存修改时前缀 ●（与头部「未保存」角标同一判定源 dirtySinceSave）
+  const { snapshots } = useWorkflowDocumentState();
+  // 页签标题：工作流名；有未保存修改时前缀 ●（与服务端草稿基线比较，见 hasUnsyncedChanges）
   useDocumentTitle(workflowInfo?.workflowName || t('editor.newWorkflow'), {
-    unsaved: documentMeta.dirtySinceSave === true,
+    unsaved: hasUnsyncedLocalEdits(),
   });
 
   // 全局 CSS 变量副作用（连线/端口读取 --g-workflow-*-color）
@@ -556,7 +553,13 @@ export const Editor = () => {
   // 必须在下方 if (loading) 提前 return 之前声明——useCallback 属于 hooks，
   // 放在条件 return 之后会造成两次渲染 hooks 数量不一致（React 直接抛错）。
   const handleBack = useCallback(() => {
-    leaveEditorWithDirtyGuard(navigate, backTo);
+    leaveEditorWithDirtyGuard(navigate, backTo, () => {
+      // 放弃修改并离开：无归属会话的编辑器内容不属于任何对话。留在 store 里会把
+      // 脏标记与工作流编码带回对话页，下一次切会话就被旧内容挡住（误弹「未保存」）。
+      if (workflowDocumentStore.getSnapshot().meta.ownerSession == null) {
+        workflowDocumentStore.clear();
+      }
+    });
   }, [backTo, navigate]);
 
   if (loading) {
@@ -732,11 +735,10 @@ const EditorHeader = ({
 }) => {
   const ctx = useClientContext();
   useLanguage();
-  // 未保存判定（阶段 1.3 + 2026-10-27 保存制）：dirtySinceSave 按变更来源维护，
-  // markSaved 清除 —— 手改/AI 修改/回滚/纯布局拖动都置位，两种模式同样生效。
-  // 不用「序列化对比」：首挂时 flowgram 规整序列化会产生派生字段差异，必误报。
-  const { meta: headerMeta, doc: headerDoc } = useWorkflowDocumentState();
-  const unsaved = headerMeta.dirtySinceSave === true;
+  // 未保存判定：按内容与服务端草稿基线比较（hasUnsyncedChanges）。
+  // 不用脏标记单独判定：首挂/回调回声会让开关残留为 true，出现假「未保存」。
+  const { doc: headerDoc } = useWorkflowDocumentState();
+  const unsaved = hasUnsyncedLocalEdits();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [codeAskOpen, setCodeAskOpen] = useState(false);

@@ -34,6 +34,7 @@ import { sessionRuntime, useRuntime } from './runtime/store';
 import type { RuntimeState } from './runtime/state';
 import { draftModelPick } from './draft-model-pick';
 import { hasUnsyncedLocalEdits, isEchoOfLastPush, saveCanvasDraft } from './canvas-draft-sync';
+import { shouldConfirmSessionSwitch } from './session-switch-guard';
 import { agentApi } from './api';
 import { aiPendingChangeStore } from './ai-pending-change';
 import { getCurrentLocale } from '../i18n';
@@ -207,6 +208,8 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
   // refs
   const currentSessionKeyRef = useRef<string | null>(null);
   const draftMetaRef = useRef<Map<string, DraftMeta>>(new Map());
+  /** 正在切换/等待守卫弹窗的目标会话：重复调用直接忽略，避免一次跳转弹两次窗 */
+  const switchingRef = useRef<string | null>(null);
 
   useEffect(() => {
     currentSessionKeyRef.current = currentSessionKey;
@@ -396,13 +399,14 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         sessionRuntime.dispatch({ type: 'history-begin' });
       }
     }
-    // 画布文档是模块级单例：切会话时只保留「不属于任何会话」的页面级内容
+    // 画布文档是模块级单例。会话切换/进入时，凡不属于目标会话的画布内容一律清掉 ——
+    // 包括「无归属」的编辑器内容（官方工作流 / 从编辑器带回的脏画布）：它们不属于
+    // 任何对话，留着会污染下一个会话的脏标记与工作流编码（切会话误弹「未保存」）。
+    // 编辑器页跳过：那里的画布归工作流所有，由编辑器自己管理。
+    const onEditorRoute = /^\/(editor|template-editor)/.test(location.pathname);
     const canvasSnapshot = workflowDocumentStore.getSnapshot();
     const canvasOwner = canvasSnapshot.meta.ownerSession;
-    const canvasForeign =
-      !canvasSnapshot.doc.isEmpty &&
-      ((canvasOwner != null && canvasOwner !== sessionKey) ||
-        (canvasOwner == null && canvasSnapshot.meta.producedBy === 'ai'));
+    const canvasForeign = !canvasSnapshot.doc.isEmpty && !onEditorRoute && canvasOwner !== sessionKey;
     if (canvasForeign) {
       workflowDocumentStore.clear();
     }
@@ -422,6 +426,13 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
               });
               // 显式归属：草稿恢复填进来的画布属于本会话 —— 切走时按归属清空
               workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: sessionKey });
+              // 绑定码以服务端为准（GET /document 的 boundCode）：刷新/切回会话后
+              // 「保存为版本」的默认目标与历史面板都靠它，不能只依赖前端 localStorage。
+              const boundCode = typeof doc?.boundCode === 'string' ? doc.boundCode : '';
+              if (boundCode) {
+                workflowDocumentStore.setMeta({ workflowCode: boundCode });
+                bindSessionToWorkflow(sessionKey, boundCode);
+              }
             } catch {
               /* ignore */
             }
@@ -622,53 +633,93 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const switchSession = useCallback(async (sessionKey: string) => {
+    // 进行中守卫：URL 对齐 effect 会随会话列表刷新多次触发，弹窗期间重复进入
+    // 会叠出第二个「未保存」确认框（两个按钮都变成「离开」）。
+    if (switchingRef.current === sessionKey) return;
     const prevKey = currentSessionKeyRef.current;
+    // 保存制守卫（2026-10-27，2026-12-06 收窄）：只有「正要离开的这段会话自己
+    // 的画布有未同步修改」才需要确认。画布归属别的会话/无归属（编辑器带回来的
+    // 官方工作流）都是陈旧内容，切换本就会按归属清空，弹窗只是噪音。
+    // 脏判定按内容与服务端草稿基线比较（hasUnsyncedLocalEdits），不是开关标记。
+    const canvasMeta = workflowDocumentStore.getSnapshot().meta;
+    const leavingOwnDirtyCanvas = shouldConfirmSessionSwitch({
+      prevSessionKey: prevKey,
+      targetSessionKey: sessionKey,
+      canvasOwner: canvasMeta.ownerSession,
+      streaming: sessionRuntime.getState().streaming,
+      hasUnsyncedChanges: hasUnsyncedLocalEdits(),
+    });
+    if (leavingOwnDirtyCanvas) {
+      switchingRef.current = sessionKey;
+      let decision: 'save' | 'discard' | 'cancel';
+      try {
+        decision = await new Promise<'save' | 'discard' | 'cancel'>((resolve) => {
+          // 动态加载：AgentContext 会被 node 环境单测导入，semi-ui 顶层 import 会连坐
+          // CJS 依赖破坏测试；弹窗只在守卫触发时才需要。
+          // motion:false —— 关闭不依赖 animationend，规避遮罩残留竞态（审计 A1）
+          // closeOnEsc/afterClose：任何非按钮关闭都按「取消」结算，
+          // 绝不能让 await 悬空（否则进行中守卫会永远挡住后续切换）。
+          void import('@douyinfe/semi-ui')
+            .then(({ Modal, Button }) => {
+              let settled = false;
+              let modal: { destroy: () => void } | null = null;
+              const finish = (value: 'save' | 'discard' | 'cancel') => {
+                if (settled) return;
+                settled = true;
+                try {
+                  modal?.destroy();
+                } catch {
+                  /* 已销毁 */
+                }
+                resolve(value);
+              };
+              modal = Modal.confirm({
+                title: '有未保存的画布修改',
+                content: '这段会话的画布还有未同步到服务端的修改。离开前要保存吗？',
+                maskClosable: false,
+                closeOnEsc: false,
+                motion: false,
+                afterClose: () => finish('cancel'),
+                footer: (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                    <Button onClick={() => finish('cancel')}>取消</Button>
+                    <Button type="danger" onClick={() => finish('discard')}>
+                      放弃修改并离开
+                    </Button>
+                    <Button type="primary" onClick={() => finish('save')}>
+                      保存并离开
+                    </Button>
+                  </div>
+                ),
+              }) as unknown as { destroy: () => void };
+            })
+            .catch(() => resolve('cancel'));
+        });
+      } finally {
+        switchingRef.current = null;
+      }
+      if (decision === 'cancel') {
+        // 取消要连地址一起回退：URL 对齐 effect 已经把地址推到目标会话，
+        // 只留住状态会让「地址栏是新会话、内容是旧会话」长期不一致。
+        if (prevKey) navigateRef.current(`/chat/${prevKey}`, { replace: true });
+        return;
+      }
+      if (decision === 'save') {
+        const res = await saveCanvasDraft({ source: 'manual-save' });
+        if (!res.ok) {
+          sessionRuntime.dispatch({
+            type: 'error-row',
+            text: `[错误] 画布保存失败：${
+              res.error || '未知错误'
+            }。已留在当前会话，可重试或直接离开。`,
+          });
+          return;
+        }
+      }
+    }
     if (prevKey && prevKey !== sessionKey) {
       draftMetaRef.current.delete(prevKey);
       if (prevKey.startsWith('draft-')) setDraftSetup(null);
-    }
-    // 保存制守卫（2026-10-27）：画布归属某段会话且有未保存修改、目标又不是归属
-    // 会话本身时，切换会按归属清空画布 —— 先问「保存并离开 / 直接离开」。
-    // 按画布归属（ownerSession）判断而不是 prevKey：编辑器页整页刷新后
-    // AgentContext 的会话上下文是空的（prevKey=null），但画布归属仍在 store 里。
-    // 流式运行中不打断（此时推送会与 AI 的服务端写入互相覆盖，维持旧行为）。
-    const canvasMeta = workflowDocumentStore.getSnapshot().meta;
-    const switchingAwayFromDirtyCanvas =
-      canvasMeta.ownerSession != null &&
-      canvasMeta.ownerSession !== sessionKey &&
-      hasUnsyncedLocalEdits() &&
-      !sessionRuntime.getState().streaming;
-    if (switchingAwayFromDirtyCanvas) {
-      const leave = await new Promise<boolean>((resolve) => {
-        // 动态加载：AgentContext 会被 node 环境单测导入，semi-ui 顶层 import 会连坐
-        // CJS 依赖破坏测试；弹窗只在守卫触发时才需要。
-        // motion:false —— 关闭不依赖 animationend，规避遮罩残留竞态（审计 A1）
-        void import('@douyinfe/semi-ui').then(({ Modal }) => {
-          Modal.confirm({
-            title: '有未保存修改',
-            content: '离开将丢失未保存的画布修改，是否保存后离开？',
-            okText: '保存并离开',
-            cancelText: '直接离开',
-            maskClosable: false,
-            motion: false,
-            onOk: () =>
-              saveCanvasDraft({ source: 'manual-save' }).then((res) => {
-                if (!res.ok) {
-                  sessionRuntime.dispatch({
-                    type: 'error-row',
-                    text: `[错误] 画布保存失败：${
-                      res.error || '未知错误'
-                    }。已留在当前会话，可重试或直接离开。`,
-                  });
-                  return Promise.reject(new Error(res.error || 'save failed'));
-                }
-                resolve(true);
-              }),
-            onCancel: () => resolve(true),
-          });
-        });
-      });
-      if (!leave) return;
     }
     // 切换即清场（与 setState 同批，杜绝「旧消息 + 新会话标题」的错位帧）；
     // 目标是真实会话时同时进入历史加载态，对话区显示加载占位而不是欢迎页闪现。
@@ -924,9 +975,9 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         workflowDocumentStore.applyServerDoc(doc, version, {
-          // 会话草稿画布（未绑正式编码）：对齐服务端权威内容不算未保存；
-          // 正式工作流画布保持脏语义（AI 改完与落版基线有差异，须保存版本）
-          keepClean: !workflowDocumentStore.getSnapshot().meta.workflowCode,
+          // 服务端权威草稿 = 本地内容：不算未保存（是否「未发布」由版本内容键单独判定，
+          // 与「是否同步到草稿」是两件事，混用会让切会话误弹未保存）。
+          keepClean: true,
         });
         workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: sessionKey });
       })
@@ -970,7 +1021,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       workflowDocumentStore.applyServerDoc(data.dsl, version, {
-        keepClean: !workflowDocumentStore.getSnapshot().meta.workflowCode,
+        keepClean: true,
       });
       workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: sessionKey });
       sessionRuntime.dispatch({ type: 'doc-synced', version });
@@ -983,7 +1034,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
         data.ops as DocumentOp[],
         version,
         base > 0 ? base : undefined,
-        { keepClean: !workflowDocumentStore.getSnapshot().meta.workflowCode }
+        { keepClean: true }
       );
       if (applied) {
         workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: sessionKey });
@@ -994,7 +1045,7 @@ export function AgentProvider({ children }: { children: React.ReactNode }) {
           .then((doc: any) => {
             if (currentSessionKeyRef.current !== sessionKey || !doc?.nodes?.length) return;
             workflowDocumentStore.applyServerDoc(doc, Number(doc?.version) || 0, {
-              keepClean: !workflowDocumentStore.getSnapshot().meta.workflowCode,
+              keepClean: true,
             });
             workflowDocumentStore.setMeta({ producedBy: 'ai', ownerSession: sessionKey });
             sessionRuntime.dispatch({ type: 'doc-synced', version: Number(doc?.version) || 0 });

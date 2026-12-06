@@ -16,6 +16,7 @@
  */
 import { workflowApi } from '../services/workflow-api';
 import { WorkflowDocument, workflowDocumentStore } from '../document';
+import { contentFingerprint } from '../document/fingerprint';
 import { getSessionKeyForWorkflow } from '../ai-workspace/session-scope';
 import { sessionRuntime } from './runtime/store';
 import { agentApi } from './api';
@@ -48,45 +49,6 @@ export function resolveDraftTargetSession(): string | null {
  *  判不出这种回声（阶段 1.3 实测保存后「未保存」复发的根因） */
 let lastPushedFingerprint: { at: number; canon: string } | null = null;
 
-/** 规范化序列化（对象键排序）：只比较内容等价性，不比较键序 */
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const entries = Object.keys(value as Record<string, unknown>)
-    .sort()
-    .map((k) => `${JSON.stringify(k)}:${canonicalJson((value as Record<string, unknown>)[k])}`);
-  return `{${entries.join(',')}}`;
-}
-
-/** DSL 内容指纹：只取 nodes/edges —— 服务端广播会附 _meta（修订号等），
- *  连 _meta 一起比对会把「自己刚推的内容」判成不同。
- *  另外要剥掉 null 值：服务端存草稿时按「null = 删除键」语义清洗（stripNulls），
- *  画布侧序列化携带的 format:null 之类字段回来就没了，不剥则回声永远判不等 */
-function contentFingerprint(dsl: unknown): string {
-  const d = (dsl || {}) as { nodes?: unknown; edges?: unknown };
-  return canonicalJson({
-    nodes: stripNulls(d.nodes) || [],
-    edges: stripNulls(d.edges) || [],
-  });
-}
-
-/** 递归剥除 null 值（与服务端 stripNulls 的存储语义对齐，仅用于指纹比较） */
-function stripNulls(value: unknown): unknown {
-  if (value === null) return undefined;
-  if (Array.isArray(value)) {
-    return value.map(stripNulls).filter((x) => x !== undefined);
-  }
-  if (typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const stripped = stripNulls(v);
-      if (stripped !== undefined) out[k] = stripped;
-    }
-    return out;
-  }
-  return value;
-}
-
 /** 这份 DSL 是否就是我们最近推上去的内容（10s 内）——document 广播回声 */
 export function isEchoOfLastPush(dsl: unknown): boolean {
   if (!lastPushedFingerprint) return false;
@@ -99,14 +61,14 @@ export function isEchoOfLastPush(dsl: unknown): boolean {
 }
 
 /**
- * 本地是否有尚未保存（= 未推送到服务端草稿）的修改。
- * 保存制下「未同步」与「未保存」同义：数据源是 store 的 dirtySinceSave
- * （手改/AI 修改/回滚置位，markSaved 清除；纯布局拖动也置位）。
- * AI 的 document 事件是整份 DSL：本地干净时直接应用；有未保存修改时才拦截成
+ * 本地是否确有尚未保存（= 未推送到服务端草稿）的修改。
+ * 判据是内容指纹与同步基线（document/store 的 hasUnsyncedChanges），
+ * 不是事件置位的开关：切会话守卫用它决定要不要弹「未保存」。
+ * AI 的 document 事件是整份 DSL：本地干净时直接应用；确有本地修改时才拦截成
  * 「待应用变更」，防止 AI 的整表替换冲掉用户刚改的内容。
  */
 export function hasUnsyncedLocalEdits(): boolean {
-  return workflowDocumentStore.getSnapshot().meta.dirtySinceSave === true;
+  return workflowDocumentStore.hasUnsyncedChanges();
 }
 
 /** 把当前本地画布推成会话的服务端草稿（非空校验 + 绑定码随行） */
