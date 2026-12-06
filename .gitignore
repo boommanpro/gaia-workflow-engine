@@ -208,5 +208,8 @@ prototype/
 # 品牌设计工作目录（logo 候选图/画廊/矢量化管线脚本，本地工作产物不入库）
 logo-redesign/
 
+# 品牌设计交付包（orbit v9 换装导出物与核对清单，本地工作产物不入库）
+logo-design/
+
 # 本地工具会话产物（video agent）
 .video_agent/
