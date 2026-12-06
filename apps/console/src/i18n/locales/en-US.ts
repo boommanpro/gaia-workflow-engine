@@ -995,7 +995,6 @@ export const enUS: I18nLanguage = {
     'landing.chip1': 'Enter a city, get weather + outfit tips',
     'landing.chip2': 'Auto-tag customer reviews by sentiment',
     'landing.chip3': 'Score in, grade and comment out',
-    'landing.chip4': 'Fetch a page, summarize in 3 sentences',
     'landing.workspace': 'Start a conversation',
     'landing.admin': 'Admin console',
     'landing.tabChat': 'Chat',
@@ -1004,7 +1003,7 @@ export const enUS: I18nLanguage = {
     'landing.demoTitle': 'See workflows you can build through conversation',
     'landing.demoSubtitle': 'Read-only canvas — pan, zoom and inspect nodes.',
     'landing.demoBadge': 'Live Demo',
-    'landing.footer': 'Conversation as API',
+    'landing.footer': 'Where ideas become workflows',
 
     'preview.title': 'Preview',
     'preview.subtitle':

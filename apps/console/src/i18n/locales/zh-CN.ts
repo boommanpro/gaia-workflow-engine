@@ -952,11 +952,10 @@ export const zhCN: I18nLanguage = {
     'landing.attach': '添加图片',
     'landing.removeImage': '移除图片',
     /* 建议词 = 可直接发送的完整示例任务（2026-11-08 用户反馈重写）：
-       覆盖 HTTP/LLM/条件分支/模板四类能力，点击即填入输入框 */
+       覆盖 LLM/条件分支/模板三类能力，点击即填入输入框 */
     'landing.chip1': '输入城市名，返回天气和穿衣建议',
     'landing.chip2': '给一段客户评论自动打情感标签',
     'landing.chip3': '输入分数，自动判等级并生成评语',
-    'landing.chip4': '抓取网页内容，生成三句话摘要',
     'landing.workspace': '开始对话',
     'landing.admin': '管理后台',
     'landing.tabChat': '对话',
@@ -965,7 +964,7 @@ export const zhCN: I18nLanguage = {
     'landing.demoTitle': '看看通过对话能编排出来的工作流',
     'landing.demoSubtitle': '只读画布，可平移、缩放、查看节点详情。',
     'landing.demoBadge': '在线演示',
-    'landing.footer': '让对话成为 API',
+    'landing.footer': '让想法成为工作流',
 
     'preview.title': '预览',
     'preview.subtitle': '看看通过对话创建出来的工作流与对话长什么样。',

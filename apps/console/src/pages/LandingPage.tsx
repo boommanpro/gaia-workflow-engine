@@ -22,7 +22,7 @@ import ContentTopNav from '../components/ContentTopNav';
 import { setInitialPrompt } from '../agent/initialPrompt';
 import { useAgent } from '../agent';
 
-const EXAMPLES = ['landing.chip1', 'landing.chip2', 'landing.chip3', 'landing.chip4'];
+const EXAMPLES = ['landing.chip1', 'landing.chip2', 'landing.chip3'];
 
 /** 单条消息最多附带的图片数（与工作区输入框保持一致） */
 const MAX_IMAGES = 4;
