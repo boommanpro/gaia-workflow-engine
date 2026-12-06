@@ -4,7 +4,6 @@
  */
 import React from 'react';
 import { useLanguage, t } from '../i18n';
-const ACCENT = '#4d53e8';
 
 export const releasesItems = [
   {
@@ -88,7 +87,7 @@ export const ReleaseTimeline: React.FC = () => {
         top: '8px',
         bottom: '8px',
         width: '2px',
-        background: '#e8e8ea',
+        background: 'var(--g-line)',
       }} />
 
       {releasesItems.map((item, i) => (
@@ -101,16 +100,16 @@ export const ReleaseTimeline: React.FC = () => {
             width: '16px',
             height: '16px',
             borderRadius: '50%',
-            background: i === 0 ? ACCENT : '#fff',
-            border: i === 0 ? 'none' : `2px solid ${i === 0 ? ACCENT : '#ccc'}`,
+            background: i === 0 ? 'var(--g-accent)' : 'var(--g-bg)',
+            border: i === 0 ? 'none' : '2px solid var(--g-text-faint)',
           }} />
 
           {/* Content */}
           <div
             style={{
               padding: '16px 20px',
-              background: i === 0 ? '#f5f5ff' : '#fff',
-              border: `1px solid ${i === 0 ? '#e0e0ff' : '#f0f0f2'}`,
+              background: i === 0 ? 'var(--g-bg-sunken)' : 'var(--g-bg)',
+              border: `1px solid ${i === 0 ? 'var(--g-accent-border)' : 'var(--g-line)'}`,
               borderRadius: '8px',
               transition: 'box-shadow 0.2s',
             }}
@@ -120,7 +119,7 @@ export const ReleaseTimeline: React.FC = () => {
             <div style={{
               fontSize: '13px',
               fontWeight: 700,
-              color: i === 0 ? ACCENT : '#999',
+              color: i === 0 ? 'var(--g-text)' : 'var(--g-text-muted)',
               marginBottom: '6px',
             }}>
               {item.date}
@@ -128,8 +127,8 @@ export const ReleaseTimeline: React.FC = () => {
                 <span style={{
                   marginLeft: '8px',
                   padding: '1px 8px',
-                  background: ACCENT,
-                  color: '#fff',
+                  background: 'var(--g-accent)',
+                  color: 'var(--g-accent-fg)',
                   borderRadius: '4px',
                   fontSize: '11px',
                   fontWeight: 600,
@@ -138,7 +137,9 @@ export const ReleaseTimeline: React.FC = () => {
                 </span>
               )}
             </div>
-            <p style={{ fontSize: '14px', color: '#444', lineHeight: 1.6, margin: 0 }}>
+            <p
+              style={{ fontSize: '14px', color: 'var(--g-text-body)', lineHeight: 1.6, margin: 0 }}
+            >
               {isZh ? item.zh : item.en}
             </p>
             {item.link && (
@@ -151,7 +152,7 @@ export const ReleaseTimeline: React.FC = () => {
                   marginTop: 10,
                   fontSize: 13,
                   fontWeight: 600,
-                  color: ACCENT,
+                  color: 'var(--g-accent)',
                   textDecoration: 'none',
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}

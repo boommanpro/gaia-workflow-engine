@@ -34,6 +34,10 @@ interface SessionListProps {
    *   由外层容器（如 WorkRail 手风琴）统一滚动。
    */
   variant?: 'list' | 'nested';
+  /** 会话行链接地址（需含路由 basename）；默认 /chat/<key> */
+  sessionHref?: (sessionKey: string) => string;
+  /** 是否高亮当前会话。不在对话页时传 false：此时页面展示的不是它 */
+  highlightCurrent?: boolean;
 }
 
 /** 会话时间：今天只给时分，更早给日期 */
@@ -62,31 +66,10 @@ const RowAction: React.FC<{
     <button
       type="button"
       aria-label={title}
+      className={`g-row-btn${danger ? ' is-danger' : ''}`}
       onClick={(e) => {
         e.stopPropagation();
         onClick(e);
-      }}
-      style={{
-        width: 22,
-        height: 22,
-        border: 'none',
-        borderRadius: 6,
-        background: 'transparent',
-        color: CHAT.textMuted,
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexShrink: 0,
-        padding: 0,
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'var(--g-bg-raised)';
-        e.currentTarget.style.color = danger ? CHAT.danger : CHAT.textSub;
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'transparent';
-        e.currentTarget.style.color = CHAT.textMuted;
       }}
     >
       {children}
@@ -101,6 +84,8 @@ export const SessionList: React.FC<SessionListProps> = ({
   hideChrome,
   filter,
   variant = 'list',
+  sessionHref = (key) => `/chat/${key}`,
+  highlightCurrent = true,
 }) => {
   const {
     sessions,
@@ -134,7 +119,7 @@ export const SessionList: React.FC<SessionListProps> = ({
       // 审计 A28：改名失败要有反馈（此前 void 掉的 rejection 静默无操作）
       if (trimmed) {
         void renameSession(editingKey, trimmed).catch((e: Error) =>
-          Toast.error(`重命名失败：${e.message || '网络错误'}`)
+          Toast.error(`${t('agent.renameFailed')}${e.message || t('agent.networkError')}`)
         );
       }
       setEditingKey(null);
@@ -224,50 +209,18 @@ export const SessionList: React.FC<SessionListProps> = ({
           </div>
         ) : (
           visible.map((s) => {
-            const isCurrent = s.sessionKey === currentSessionKey;
+            const isCurrent = highlightCurrent && s.sessionKey === currentSessionKey;
             const isEditing = editingKey === s.sessionKey;
             const when = formatWhen(s.updatedAt || s.createdAt);
-            return (
-              <div
-                key={s.sessionKey}
-                onClick={() => !isEditing && handleSelect(s.sessionKey)}
-                title={s.title}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '8px 10px',
-                  borderRadius: 9,
-                  marginBottom: 2,
-                  cursor: isEditing ? 'default' : 'pointer',
-                  background: isCurrent ? CHAT.hover : 'transparent',
-                  boxShadow: isCurrent ? `inset 0 0 0 1px ${CHAT.line}` : 'none',
-                  color: CHAT.text,
-                  transition: 'background .12s',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isCurrent) e.currentTarget.style.background = CHAT.hover;
-                  const actions = e.currentTarget.querySelector(
-                    '.row-actions'
-                  ) as HTMLElement | null;
-                  if (actions) actions.style.opacity = '1';
-                }}
-                onMouseLeave={(e) => {
-                  if (!isCurrent) e.currentTarget.style.background = 'transparent';
-                  const actions = e.currentTarget.querySelector(
-                    '.row-actions'
-                  ) as HTMLElement | null;
-                  if (actions) actions.style.opacity = '0';
-                }}
-              >
-                {isEditing ? (
+            if (isEditing) {
+              return (
+                <div key={s.sessionKey} className="g-session-row" style={{ padding: '5px 8px' }}>
                   <input
                     ref={editInputRef}
                     value={editingTitle}
                     onChange={(e) => setEditingTitle(e.target.value)}
                     onBlur={commitEdit}
                     onKeyDown={handleEditKeyDown}
-                    onClick={(e) => e.stopPropagation()}
                     style={{
                       flex: 1,
                       minWidth: 0,
@@ -281,87 +234,97 @@ export const SessionList: React.FC<SessionListProps> = ({
                       fontFamily: 'inherit',
                     }}
                   />
-                ) : (
-                  <>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={s.sessionKey}
+                className={`g-session-row${isCurrent ? ' is-current' : ''}`}
+                title={s.title}
+              >
+                {/* 整行是真实链接：Tab 可达、回车进入、⌘ 点击新开页签、右键可复制链接 */}
+                <a
+                  className="g-session-link"
+                  href={sessionHref(s.sessionKey)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={(e) => {
+                    // 带修饰键 / 非左键：交给浏览器（新页签、新窗口、下载链接）
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    handleSelect(s.sessionKey);
+                  }}
+                >
+                  <span
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      fontSize: 13,
+                      fontWeight: 400,
+                    }}
+                  >
+                    {s.title || t('agent.unnamedSession')}
+                  </span>
+
+                  {s.engine === 'external_mcp' && (
                     <span
                       style={{
-                        flex: 1,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        fontSize: 13,
-                        fontWeight: 400,
-                      }}
-                    >
-                      {s.title || t('agent.unnamedSession')}
-                    </span>
-
-                    {s.engine === 'external_mcp' && (
-                      <span
-                        style={{
-                          flexShrink: 0,
-                          fontSize: 10,
-                          lineHeight: '16px',
-                          padding: '0 5px',
-                          borderRadius: 8,
-                          background: '#eff6ff',
-                          border: '1px solid #bfdbfe',
-                          color: '#1d4ed8',
-                        }}
-                        title={t('agent.externalBuilding')}
-                      >
-                        {t('agent.externalBadge')}
-                      </span>
-                    )}
-
-                    {when && (
-                      <span
-                        className="row-when"
-                        style={{ fontSize: 10.5, color: CHAT.textFaint, flexShrink: 0 }}
-                      >
-                        {when}
-                      </span>
-                    )}
-
-                    <span
-                      className="row-actions"
-                      style={{
-                        display: 'flex',
-                        gap: 0,
-                        opacity: 0,
-                        transition: 'opacity .12s',
                         flexShrink: 0,
+                        fontSize: 10,
+                        lineHeight: '16px',
+                        padding: '0 5px',
+                        borderRadius: 8,
+                        background: CHAT.bgRaised,
+                        border: `1px solid ${CHAT.line}`,
+                        color: CHAT.textSub,
                       }}
+                      title={t('agent.externalBuilding')}
                     >
-                      <RowAction
-                        title={t('agent.renameSession')}
-                        onClick={() => startEdit(s.sessionKey, s.title)}
-                      >
-                        <IconEdit size="small" />
-                      </RowAction>
-                      <RowAction
-                        title={t('agent.deleteSession')}
-                        danger
-                        onClick={() => {
-                          // 审计 A3：删除整个会话是不可逆操作，必须确认（文件头自述「删除不该没有提示」）
-                          appConfirm({
-                            title: t('agent.deleteSession'),
-                            content: `确定要删除会话「${
-                              s.title || s.sessionKey
-                            }」吗？整段对话与画布草稿将一并删除，且不可恢复。`,
-                            okType: 'danger',
-                            okText: t('Delete'),
-                            cancelText: t('Cancel'),
-                            onOk: () => deleteSession(s.sessionKey),
-                          });
-                        }}
-                      >
-                        <IconDelete size="small" />
-                      </RowAction>
+                      {t('agent.externalBadge')}
                     </span>
-                  </>
-                )}
+                  )}
+
+                  {when && (
+                    <span
+                      className="g-session-when"
+                      style={{ fontSize: 10.5, color: CHAT.textFaint, flexShrink: 0 }}
+                    >
+                      {when}
+                    </span>
+                  )}
+                </a>
+
+                {/* 平时不占位（display:none），悬停或键盘聚焦到本行才出现，见 index.css .g-session-actions */}
+                <span className="g-session-actions">
+                  <RowAction
+                    title={t('agent.renameSession')}
+                    onClick={() => startEdit(s.sessionKey, s.title)}
+                  >
+                    <IconEdit size="small" />
+                  </RowAction>
+                  <RowAction
+                    title={t('agent.deleteSession')}
+                    danger
+                    onClick={() => {
+                      // 审计 A3：删除整个会话是不可逆操作，必须确认（文件头自述「删除不该没有提示」）
+                      appConfirm({
+                        title: t('agent.deleteSession'),
+                        content: t('agent.deleteSessionConfirm', {
+                          name: s.title || s.sessionKey,
+                        }),
+                        okType: 'danger',
+                        okText: t('Delete'),
+                        cancelText: t('Cancel'),
+                        onOk: () => deleteSession(s.sessionKey),
+                      });
+                    }}
+                  >
+                    <IconDelete size="small" />
+                  </RowAction>
+                </span>
               </div>
             );
           })

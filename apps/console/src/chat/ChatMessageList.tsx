@@ -36,6 +36,7 @@ import {
 import { ToolSteps } from './ToolSteps';
 import { CHAT, CHAT_COLUMN_WIDTH, ChatStyles, useThemeMode } from './theme';
 import { TaskCollapse } from './TaskCollapse';
+import { parseRunFailure, type RunFailure } from './run-failure';
 import { splitAttachments } from './attachments';
 import { AskCard } from './AskCard';
 import { LiveCanvasCard, ReleaseCard } from './ArtifactCards';
@@ -56,6 +57,73 @@ const fmtTime = (ts?: number): string => {
 /** 本轮耗时（ms → 秒，向上取整）；无数据返回 undefined，折叠行退化为「执行过程」 */
 const durMsToSec = (ms?: number): number | undefined =>
   ms != null && ms > 0 ? Math.round(ms / 1000) : undefined;
+
+/** 执行失败卡：一句原因 + 重试；原始错误折叠在下面，排障时展开看 */
+const RunFailureCard: React.FC<{
+  failure: RunFailure;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}> = ({ failure, onRetry, retryDisabled }) => (
+  <div
+    role="alert"
+    style={{
+      border: `1px solid ${CHAT.line}`,
+      borderLeft: `3px solid ${CHAT.danger}`,
+      borderRadius: 10,
+      background: CHAT.dangerSoft,
+      padding: '10px 14px',
+      fontSize: 13.5,
+      lineHeight: 1.6,
+      color: CHAT.textBody,
+    }}
+  >
+    <div style={{ fontWeight: 600, color: CHAT.danger }}>{t('chat.runFailed')}</div>
+    <div style={{ marginTop: 2, wordBreak: 'break-word' }}>{failure.summary}</div>
+    {failure.detail && failure.detail !== failure.summary && (
+      <details style={{ marginTop: 8 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 12, color: CHAT.textMuted }}>
+          {t('chat.runFailedDetail')}
+        </summary>
+        <pre
+          style={{
+            ...MONO,
+            margin: '6px 0 0',
+            padding: '8px 10px',
+            borderRadius: 8,
+            background: CHAT.bg,
+            border: `1px solid ${CHAT.lineSoft}`,
+            fontSize: 12,
+            lineHeight: 1.55,
+            color: CHAT.textSub,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-all',
+            maxHeight: 220,
+            overflow: 'auto',
+          }}
+        >
+          {failure.detail}
+        </pre>
+      </details>
+    )}
+    {onRetry && (
+      <button
+        type="button"
+        className="g-plain-btn"
+        onClick={onRetry}
+        disabled={retryDisabled}
+        style={{
+          marginTop: 10,
+          padding: '4px 12px',
+          fontSize: 12,
+          opacity: retryDisabled ? 0.5 : 1,
+          cursor: retryDisabled ? 'not-allowed' : 'pointer',
+        }}
+      >
+        {t('chat.retrySend')}
+      </button>
+    )}
+  </div>
+);
 
 /** 历史时间线渲染体：过程项（思考/工具/播报）折叠进「任务耗时」，正文文本块直接渲染 */
 const HistoryTimeline: React.FC<{
@@ -852,12 +920,15 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
         // 输入框内容可能已被用户改动，重试必须用失败时的原文
         const isErrorRow =
           m.role === 'assistant' && typeof m.content === 'string' && m.content.startsWith('[错误]');
+        // 后端落库的「本次执行失败」消息：拆成一句原因 + 折叠的原始详情，同样可就地重试
+        const runFailure = m.role === 'assistant' ? parseRunFailure(m.content) : null;
         // 审计 A30：重试要连同当时的图片一起重发（此前只取文本，图片静默丢失）
-        const retrySource = isErrorRow
-          ? [...messages.slice(0, i)]
-              .reverse()
-              .find((x) => x.role === 'user' && x.content && !x.content.startsWith('【'))
-          : undefined;
+        const retrySource =
+          isErrorRow || runFailure
+            ? [...messages.slice(0, i)]
+                .reverse()
+                .find((x) => x.role === 'user' && x.content && !x.content.startsWith('【'))
+            : undefined;
         const retryText = retrySource?.content;
         const retryImages = retrySource?.images?.length ? retrySource.images : undefined;
         nodes.push(
@@ -918,6 +989,21 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                 历史重载未返回）store.timeline 仍持有完整内容，避免闪一帧空回复 */}
               {m.id === liveMessageId ? (
                 <LiveAssistantContent />
+              ) : runFailure ? (
+                <>
+                  {/* 失败前已经跑过的过程（思考 / 工具）照常折叠展示；失败文本本身由下面的卡片承担 */}
+                  {m.timeline && m.timeline.some((item) => item.kind !== 'text') && (
+                    <HistoryTimeline
+                      timeline={m.timeline.filter((item) => item.kind !== 'text')}
+                      elapsedSec={durMsToSec(m.tokenUsage?.durationMs)}
+                    />
+                  )}
+                  <RunFailureCard
+                    failure={runFailure}
+                    retryDisabled={streaming}
+                    onRetry={retryText ? () => void sendMessage(retryText, retryImages) : undefined}
+                  />
+                </>
               ) : m.timeline && m.timeline.length > 0 ? (
                 <HistoryTimeline
                   timeline={m.timeline}

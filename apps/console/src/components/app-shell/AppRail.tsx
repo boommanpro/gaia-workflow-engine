@@ -6,11 +6,10 @@
  * 「任务设置」面板里调，发出第一条消息时生效。
  * 偏后台的能力（模板管理 / Agent 配置中心）在左下角「设置」二级区，不在这里出现。
  */
-import { useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, useHref, useLocation, useNavigate } from 'react-router-dom';
 import React from 'react';
 
 import { useLanguage, t } from '../../i18n';
-import { CHAT } from '../../chat/theme';
 import { getWorkflowOfSession } from '../../ai-workspace/session-scope';
 import { useAgent } from '../../agent/AgentContext';
 import { ProjectRail } from './ProjectRail';
@@ -72,8 +71,10 @@ export const AppRail: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { createSession, sessions, currentSessionKey } = useAgent();
-  const workflowsActive = location.pathname.startsWith('/workflows');
-  const automationsActive = location.pathname.startsWith('/automations');
+  /** 会话链接的真实地址（含 basename），供 ⌘ 点击新开页签 / 右键复制链接 */
+  const chatBase = useHref('/chat');
+  /** 只有对话页才高亮「当前会话」：在工作流管理等页面，高亮的应该只有那个导航项 */
+  const onChatPage = location.pathname.startsWith('/chat');
 
   /**
    * 新建任务：建一个 draft- 草稿会话并跳到对话页。默认携带上一次对话的上下文——
@@ -99,76 +100,29 @@ export const AppRail: React.FC = () => {
     });
   };
 
-  /** 与主导航行同款的按钮样式（active = 选中态底色） */
-  const navBtnStyle = (active: boolean): React.CSSProperties => ({
-    width: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    border: 'none',
-    background: active ? CHAT.hover : 'transparent',
-    boxShadow: active ? `inset 0 0 0 1px ${CHAT.line}` : 'none',
-    padding: '8px 10px',
-    borderRadius: 9,
-    fontSize: 13,
-    fontWeight: 400,
-    color: CHAT.text,
-    cursor: 'pointer',
-    textAlign: 'left',
-    fontFamily: 'inherit',
-    transition: 'background .14s',
-  });
-  const navHoverHandlers = (active: boolean) => ({
-    onMouseEnter: (e: React.MouseEvent<HTMLButtonElement>) => {
-      if (!active) e.currentTarget.style.background = CHAT.hover;
-    },
-    onMouseLeave: (e: React.MouseEvent<HTMLButtonElement>) => {
-      if (!active) e.currentTarget.style.background = 'transparent';
-    },
-  });
-
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* 主导航：新建任务（进入空白任务态）+ 工作流管理 */}
+      {/* 主导航：新建任务是动作（按钮）；工作流管理 / 定时任务是去处（真实链接，选中态由 NavLink 的 aria-current 驱动） */}
       <nav style={{ padding: '0 8px 10px', flexShrink: 0 }}>
-        <button
-          type="button"
-          onClick={() => startNewTask(null)}
-          style={navBtnStyle(false)}
-          {...navHoverHandlers(false)}
-        >
+        <button type="button" className="g-rail-item" onClick={() => startNewTask(null)}>
           <IconChatPlus />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {t('shell.newTask')}
-          </span>
+          <span>{t('shell.newTask')}</span>
         </button>
-        <button
-          type="button"
-          onClick={() => navigate('/workflows')}
-          style={navBtnStyle(workflowsActive)}
-          {...navHoverHandlers(workflowsActive)}
-        >
+        <NavLink to="/workflows" className="g-rail-item">
           <IconWorkflow />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {t('admin.workflows')}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => navigate('/automations')}
-          style={navBtnStyle(automationsActive)}
-          {...navHoverHandlers(automationsActive)}
-        >
+          <span>{t('admin.workflows')}</span>
+        </NavLink>
+        <NavLink to="/automations" className="g-rail-item">
           <IconSchedule />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {t('admin.automations')}
-          </span>
-        </button>
+          <span>{t('admin.automations')}</span>
+        </NavLink>
       </nav>
 
       {/* 项目列表（任务按项目分组） */}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <ProjectRail
+          sessionHref={(key) => `${chatBase}/${key}`}
+          highlightCurrent={onChatPage}
           onSelect={(key) => {
             // 审计 A45：已在目标会话地址时不重复压栈（同路径 navigate 会产生无谓的历史记录）
             if (location.pathname !== `/chat/${key}`) {

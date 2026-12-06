@@ -1,8 +1,9 @@
-import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 // 审计 A35：ErrorBoundary 挂 location key —— 路由切换即复位，崩溃页不再黏住后续导航
 
 import { Releases } from './pages/Releases';
+import { NotFound } from './pages/NotFound';
 import { LandingPage } from './pages/LandingPage';
 import { Home } from './pages/Home';
 import { WorkflowsLayout } from './pages/admin/WorkflowsLayout';
@@ -12,9 +13,11 @@ import { AutomationsManagement } from './pages/admin/AutomationsManagement';
 import { TemplateManagement } from './pages/admin/TemplateManagement';
 import { AgentConfigManagement } from './pages/admin/AgentConfigManagement';
 import { AdminLayout } from './pages/admin/AdminLayout';
+import { t } from './i18n';
 import { Editor, TemplateEditor } from './editor';
 import ScrollPage from './components/ScrollPage';
 import { ModalSweeper } from './components/safe-modal';
+import { AppShellLayout } from './components/app-shell';
 import { AiWorkspace } from './ai-workspace';
 import { AgentProvider } from './agent';
 
@@ -44,22 +47,24 @@ class RouteErrorBoundary extends Component<
     if (this.state.error) {
       return (
         <div
+          role="alert"
           style={{
-            width: '100vw',
-            height: '100vh',
+            width: '100%',
+            height: '100%',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             gap: 12,
-            fontFamily: 'inherit',
+            background: 'var(--g-bg)',
+            color: 'var(--g-text)',
           }}
         >
-          <div style={{ fontSize: 18, fontWeight: 600 }}>页面渲染出错</div>
+          <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{t('shell.crashTitle')}</h1>
           <div
             style={{
               maxWidth: 640,
-              color: 'var(--g-text-muted, #888)',
+              color: 'var(--g-text-muted)',
               fontSize: 12,
               fontFamily: 'monospace',
               wordBreak: 'break-all',
@@ -71,19 +76,16 @@ class RouteErrorBoundary extends Component<
           </div>
           <div style={{ display: 'flex', gap: 12 }}>
             <button
+              type="button"
+              className="g-plain-btn is-primary"
               onClick={() => window.location.reload()}
-              style={{ padding: '6px 18px', borderRadius: 6, cursor: 'pointer' }}
             >
-              刷新页面
+              {t('shell.crashReload')}
             </button>
-            <button
-              onClick={() => {
-                window.location.href = '/';
-              }}
-              style={{ padding: '6px 18px', borderRadius: 6, cursor: 'pointer' }}
-            >
-              回首页
-            </button>
+            {/* 站内链接走路由（带 basename，子路径部署也回得去）；点击即换路由，崩溃态随 resetKey 复位 */}
+            <Link to="/" className="g-plain-btn">
+              {t('shell.crashHome')}
+            </Link>
           </div>
         </div>
       );
@@ -131,7 +133,8 @@ function App() {
   const location = useLocation();
   return (
     <AgentProvider>
-      <div style={{ width: '100vw', height: '100vh', overflow: 'hidden' }}>
+      {/* 100% 而非 100vw/100vh：vw 含滚动条宽度（常显滚动条的系统会横向溢出），vh 在移动端含地址栏 */}
+      <div style={{ width: '100%', height: '100%', overflow: 'hidden' }}>
         {/* 审计 A1：清理 animationend 竞态下未卸载的 Modal 遮罩（兜底，主修复是 motion=false） */}
         <ModalSweeper />
         {/* 审计 A35：resetKey=pathname —— 崩溃状态随路由切换复位，不重挂子树 */}
@@ -140,18 +143,28 @@ function App() {
             {/* 产品宣传首页 */}
             <Route path="/" element={<LandingPage />} />
 
-            {/* 对话主页（任务即会话） */}
-            <Route path="/chat" element={<AiWorkspace />} />
-            <Route path="/chat/:sessionKey" element={<AiWorkspace />} />
+            {/* 应用外壳（左栏 / 顶栏 / 右栏）只挂载一次：下面这些页面切换时外壳不重建 */}
+            <Route element={<AppShellLayout />}>
+              {/* 对话主页（任务即会话） */}
+              <Route path="/chat" element={<AiWorkspace />} />
+              <Route path="/chat/:sessionKey" element={<AiWorkspace />} />
 
-            {/* 工作流管理（应用态一级页面） */}
-            <Route path="/workflows" element={<WorkflowsLayout />}>
-              <Route index element={<WorkflowManagement />} />
-            </Route>
+              {/* 工作流管理（应用态一级页面） */}
+              <Route path="/workflows" element={<WorkflowsLayout />}>
+                <Route index element={<WorkflowManagement />} />
+              </Route>
 
-            {/* 定时任务中心（应用态一级页面：定时场景自动调用工作流） */}
-            <Route path="/automations" element={<AutomationsLayout />}>
-              <Route index element={<AutomationsManagement />} />
+              {/* 定时任务中心（应用态一级页面：定时场景自动调用工作流） */}
+              <Route path="/automations" element={<AutomationsLayout />}>
+                <Route index element={<AutomationsManagement />} />
+              </Route>
+
+              {/* 设置二级区（偏后台的能力；左下角「设置」进入） */}
+              <Route path="/manage" element={<AdminLayout />}>
+                <Route index element={<Navigate to="/manage/templates" replace />} />
+                <Route path="templates" element={<TemplateManagement />} />
+                <Route path="agent-config" element={<AgentConfigManagement />} />
+              </Route>
             </Route>
 
             {/* 旧地址重定向 */}
@@ -178,19 +191,13 @@ function App() {
               }
             />
 
-            {/* 设置二级区（偏后台的能力；左下角「设置」进入） */}
-            <Route path="/manage" element={<AdminLayout />}>
-              <Route index element={<Navigate to="/manage/templates" replace />} />
-              <Route path="templates" element={<TemplateManagement />} />
-              <Route path="agent-config" element={<AgentConfigManagement />} />
-            </Route>
-
             {/* 专家模式 */}
             <Route path="/editor" element={<Editor />} />
             <Route path="/editor/:workflowCode" element={<Editor />} />
             <Route path="/template-editor/:templateCode" element={<TemplateEditor />} />
 
-            <Route path="*" element={<Navigate to="/chat" replace />} />
+            {/* 未知地址：明确的 404 页（不再静默跳到对话页） */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </RouteErrorBoundary>
       </div>

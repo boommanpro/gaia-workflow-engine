@@ -614,7 +614,7 @@ export const zhCN: I18nLanguage = {
 
     /* ---------- Trajectory 视图（对话区上方的视图标签，对标 dsh） ---------- */
     'trace.view.chat': '对话',
-    'trace.view.trajectory': 'Trajectory',
+    'trace.view.trajectory': '轨迹',
 
     /* ---------- AI Workspace (AI 主视角) ---------- */
     'workspace.brand': 'Gaia AI',
@@ -848,9 +848,29 @@ export const zhCN: I18nLanguage = {
     'nav.preview': '预览',
 
     /* ---------- 统一外壳 ---------- */
-    'shell.collapseRail': '收起侧栏 (⌘B)',
-    'shell.expandRail': '展开侧栏 (⌘B)',
-    'shell.resizeHint': '拖动调整宽度，双击恢复默认',
+    'shell.collapseRail': '收起侧栏 ({{mod}}B)',
+    'shell.expandRail': '展开侧栏 ({{mod}}B)',
+    'shell.resizeHint': '拖动调整宽度，双击恢复默认；聚焦后可用 ← → 调整',
+    'shell.searchShortcut': '搜索 ({{mod}}K)',
+    'shell.searchMore': '另有 {{n}} 条，输入关键词筛选',
+    'shell.deleteProjectTitle': '删除项目',
+    'shell.notFoundTitle': '页面不存在',
+    'shell.notFoundDesc': '地址可能已变更，或输入有误。',
+    'shell.notFoundBack': '回到对话',
+    'shell.crashTitle': '页面渲染出错',
+    'shell.crashReload': '刷新页面',
+    'shell.crashHome': '回首页',
+    'title.default': 'AI 工作流编辑器',
+    'title.running': '运行中',
+    'title.awaiting': '待回复',
+    'title.done': '已完成',
+    'agent.arkBadge': '方舟托管',
+    'agent.renameFailed': '重命名失败：',
+    'agent.networkError': '网络错误',
+    'agent.deleteSessionConfirm':
+      '确定要删除会话「{{name}}」吗？整段对话与画布草稿将一并删除，且不可恢复。',
+    'chat.runFailed': '本次执行失败',
+    'chat.runFailedDetail': '查看原始错误',
     'shell.sectionChat': '对话',
     'shell.modeChat': '对话',
     'shell.modeWork': '工作空间',
@@ -862,8 +882,8 @@ export const zhCN: I18nLanguage = {
     'shell.searchGroupSessions': '会话',
     'shell.searchGroupWorkflows': '工作流',
     'shell.searchGroupTemplates': '模板',
-    'shell.collapseInspector': '收起右侧面板 (⌘.)',
-    'shell.expandInspector': '展开右侧面板 (⌘.)',
+    'shell.collapseInspector': '收起右侧面板 ({{mod}}.)',
+    'shell.expandInspector': '展开右侧面板 ({{mod}}.)',
     'shell.tools': '工具',
     'shell.workFolders': '任务列表',
     'shell.workNoFolder': '暂无文件夹',

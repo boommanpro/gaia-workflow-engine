@@ -6,8 +6,6 @@ import React from 'react';
 
 import type { PlanStep } from './types';
 
-const ACCENT = '#4d53e8';
-
 /** 状态元信息 */
 function statusMeta(status: PlanStep['status']): {
   color: string;
@@ -18,15 +16,15 @@ function statusMeta(status: PlanStep['status']): {
     case 'pending':
       return { color: 'var(--g-text-muted)', bg: 'var(--g-line)', label: '等待' };
     case 'running':
-      return { color: ACCENT, bg: '#f0f0ff', label: '进行中' };
+      return { color: 'var(--g-accent)', bg: 'var(--g-accent-soft)', label: '进行中' };
     case 'testing':
-      return { color: '#b7791f', bg: '#fdf3e0', label: '测试中' };
+      return { color: 'var(--g-warn)', bg: 'var(--g-warn-soft)', label: '测试中' };
     case 'done':
-      return { color: '#1f9d55', bg: '#e6f6ee', label: '完成' };
+      return { color: 'var(--g-success)', bg: 'var(--g-success-soft)', label: '完成' };
     case 'testFailed':
-      return { color: '#e5404e', bg: '#fdecee', label: '测试失败' };
+      return { color: 'var(--g-danger)', bg: 'var(--g-danger-soft)', label: '测试失败' };
     case 'error':
-      return { color: '#e5404e', bg: '#fdecee', label: '出错' };
+      return { color: 'var(--g-danger)', bg: 'var(--g-danger-soft)', label: '出错' };
     default:
       return { color: 'var(--g-text-muted)', bg: 'var(--g-line)', label: status };
   }
@@ -58,13 +56,13 @@ const StatusIcon: React.FC<{ status: PlanStep['status'] }> = ({ status }) => {
           cy="9"
           r="7"
           fill="none"
-          stroke="#e0e0e6"
+          stroke="var(--g-line)"
           strokeWidth="1.5"
         />
         <path
           d="M9 2 a7 7 0 0 1 7 7"
           fill="none"
-          stroke={ACCENT}
+          stroke="var(--g-accent)"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
@@ -86,13 +84,13 @@ const StatusIcon: React.FC<{ status: PlanStep['status'] }> = ({ status }) => {
           cy="9"
           r="7"
           fill="none"
-          stroke="#e0e0e6"
+          stroke="var(--g-line)"
           strokeWidth="1.5"
         />
         <path
           d="M9 2 a7 7 0 0 1 7 7"
           fill="none"
-          stroke="#b7791f"
+          stroke="var(--g-warn)"
           strokeWidth="1.8"
           strokeLinecap="round"
         />
@@ -108,7 +106,7 @@ const StatusIcon: React.FC<{ status: PlanStep['status'] }> = ({ status }) => {
         <path
           d="M5 9 L8 12 L13 6"
           fill="none"
-          stroke="#fff"
+          stroke="var(--g-bg-raised)"
           strokeWidth="1.8"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -123,7 +121,7 @@ const StatusIcon: React.FC<{ status: PlanStep['status'] }> = ({ status }) => {
       <circle cx="9" cy="9" r="8" fill={meta.color} />
       <path
         d="M6 6 L12 12 M12 6 L6 12"
-        stroke="#fff"
+        stroke="var(--g-bg-raised)"
         strokeWidth="1.8"
         strokeLinecap="round"
       />
@@ -151,7 +149,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps }) => {
           maxWidth: '95%',
           width: '100%',
           background: 'var(--g-bg-raised)',
-          border: '1px solid #e8e8ea',
+          border: '1px solid var(--g-line)',
           borderRadius: '8px',
           padding: '10px 12px',
         }}
@@ -199,7 +197,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps }) => {
                       style={{
                         width: '1px',
                         flex: 1,
-                        background: '#e0e0e6',
+                        background: 'var(--g-line)',
                         minHeight: '14px',
                         marginTop: '2px',
                       }}
@@ -220,7 +218,7 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps }) => {
                     <span
                       style={{
                         fontSize: '11px',
-                        color: '#bbb',
+                        color: 'var(--g-text-faint)',
                         fontFamily:
                           "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                       }}
@@ -239,8 +237,8 @@ export const PlanCard: React.FC<PlanCardProps> = ({ steps }) => {
                     <span
                       style={{
                         fontSize: '10px',
-                        color: ACCENT,
-                        background: '#f0f0ff',
+                        color: 'var(--g-accent)',
+                        background: 'var(--g-accent-soft)',
                         padding: '1px 6px',
                         borderRadius: '4px',
                         fontFamily:

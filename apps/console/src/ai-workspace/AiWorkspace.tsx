@@ -12,8 +12,9 @@ import { Tag, Spin, Toast } from '@douyinfe/semi-ui';
 import { IconHistory } from '@douyinfe/semi-icons';
 
 import { useLanguage, t } from '../i18n';
+import { useDocumentTitle } from '../hooks/use-document-title';
 import { useWorkflowDocumentState } from '../document';
-import { AppShell, AppRail } from '../components/app-shell';
+import { ShellPage, NARROW_BREAKPOINT } from '../components/app-shell';
 import { useRuntime } from '../agent/runtime/store';
 import { loadVersionIntoSessionCanvas } from '../agent/canvas-draft-sync';
 import { HeadlessCanvasBridge } from './HeadlessCanvasBridge';
@@ -64,7 +65,10 @@ export const AiWorkspace: React.FC = () => {
   const { doc, meta, snapshots } = useWorkflowDocumentState();
   const hasArtifact = !doc.isEmpty;
 
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(hasArtifact);
+  // 窄屏下右栏是盖住对话的抽屉，不随产物自动弹出（用户点顶栏按钮再看）
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(
+    () => hasArtifact && window.innerWidth >= NARROW_BREAKPOINT
+  );
   const userToggledRef = useRef(false);
   /** 对话区视图（dsh 式：对话 | Trajectory），切会话不重置 —— Trajectory 是查看视角不是会话状态 */
   const [chatView, setChatView] = useState<'chat' | 'trajectory'>('chat');
@@ -83,7 +87,7 @@ export const AiWorkspace: React.FC = () => {
   // 新建任务/切到无产物的会话自动收起；用户手动开过后（toggled）交给用户
   useEffect(() => {
     if (userToggledRef.current) return;
-    setInspectorOpen(hasArtifact);
+    setInspectorOpen(hasArtifact && window.innerWidth >= NARROW_BREAKPOINT);
   }, [hasArtifact]);
 
   // ---------- 会话与 URL 双向对齐 ----------
@@ -183,18 +187,58 @@ export const AiWorkspace: React.FC = () => {
     });
   };
 
+  // ---------- 页签标题：会话名 + 运行状态 ----------
+  const pageTitle =
+    currentSession?.title || (isNewTaskDraft ? t('shell.newTask') : t('workspace.brand'));
+  // 有未作答的提问卡：AI 停下来在等用户
+  const awaitingReply = useMemo(() => messages.some((m) => m.ask && !m.ask.answered), [messages]);
+  // 用户切走期间跑完的 run：标题挂「已完成」，切回来（页签重新可见）即清除
+  const [finishedInBackground, setFinishedInBackground] = useState(false);
+  const titleStreamingRef = useRef(streaming);
+  useEffect(() => {
+    if (titleStreamingRef.current && !streaming && document.hidden) setFinishedInBackground(true);
+    if (streaming) setFinishedInBackground(false);
+    titleStreamingRef.current = streaming;
+  }, [streaming]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (!document.hidden) setFinishedInBackground(false);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+  useEffect(() => {
+    setFinishedInBackground(false);
+  }, [currentSessionKey]);
+  useDocumentTitle(pageTitle, {
+    status: awaitingReply
+      ? t('title.awaiting')
+      : streaming
+      ? t('title.running')
+      : finishedInBackground
+      ? t('title.done')
+      : null,
+  });
+
+  const badgeStyle: React.CSSProperties = {
+    flexShrink: 0,
+    background: CHAT.bgSunken,
+    border: `1px solid ${CHAT.line}`,
+    color: CHAT.textSub,
+  };
+
   return (
     <>
       <ChatStyles />
       {/* AI 的画布类工具在 headless DSL 上执行，不依赖真实画布 */}
       <HeadlessCanvasBridge />
 
-      <AppShell
-        railMiddle={<AppRail />}
+      <ShellPage
         title={
           <>
-            <span
+            <h1
               style={{
+                margin: 0,
                 fontSize: 14,
                 fontWeight: 600,
                 color: CHAT.text,
@@ -205,34 +249,15 @@ export const AiWorkspace: React.FC = () => {
               }}
               title={currentSession?.title}
             >
-              {currentSession?.title ||
-                (isNewTaskDraft ? t('shell.newTask') : t('workspace.brand'))}
-            </span>
+              {pageTitle}
+            </h1>
             {currentSession?.engine === 'ark' && (
-              <Tag
-                size="small"
-                shape="circle"
-                style={{
-                  flexShrink: 0,
-                  background: '#f9f0ff',
-                  border: '1px solid #d3adf7',
-                  color: '#531dab',
-                }}
-              >
-                方舟托管
+              <Tag size="small" shape="circle" style={badgeStyle}>
+                {t('agent.arkBadge')}
               </Tag>
             )}
             {currentSession?.engine === 'external_mcp' && (
-              <Tag
-                size="small"
-                shape="circle"
-                style={{
-                  flexShrink: 0,
-                  background: '#eff6ff',
-                  border: '1px solid #bfdbfe',
-                  color: '#1d4ed8',
-                }}
-              >
+              <Tag size="small" shape="circle" style={badgeStyle}>
                 {t('agent.externalBadge')}
               </Tag>
             )}
@@ -428,7 +453,7 @@ export const AiWorkspace: React.FC = () => {
             }
           />
         )}
-      </AppShell>
+      </ShellPage>
     </>
   );
 };

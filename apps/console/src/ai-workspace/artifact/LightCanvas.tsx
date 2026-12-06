@@ -23,15 +23,32 @@
  * - 用户一旦缩放/平移即「冻结」布局 viewBox：AI 流式新增节点重算布局时视口纹丝不动，
  *   「适应画布」/双击一键解冻并回到 fit-all。
  *
- * 连线：水平进出、控制点按水平间距伸缩的贝塞尔（d3 linkHorizontal 风格）；
+ * 主轴方向（2026-12-06）：层从左到右（横排，与编辑器同向）还是自上而下（竖排），
+ * 按「哪种排法在当前面板里 fit 得更大」选（light-canvas-layout.pickOrientation）。
+ * 默认的竖长面板里直链横排只有 103×26px 的小徽章，竖排是 286×71px。
+ * 用户交互冻结视口时方向一并冻结，「适应画布」解冻后重新选择。
+ *
+ * 连线：沿主轴进出（横排左右、竖排上下）、控制点按主轴间距伸缩的贝塞尔（d3 link 风格）；
  * 同源多出边 / 同汇多入边在两端各自扇形错开；颜色对齐 /editor 编辑器的
  * --g-workflow-line-color-default，V 形开放箭头。
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { categoryColor, getNodeVisual } from '../../nodes/node-visuals';
 import { t } from '../../i18n';
 import type { WorkflowDsl } from '../../document';
+import {
+  BADGE_H,
+  BADGE_W,
+  GAP_LAYER,
+  GAP_SIBLING,
+  VB_PAD,
+  capViewBox,
+  pickOrientation,
+  type Orientation,
+  type Size,
+  type ViewBox,
+} from './light-canvas-layout';
 
 interface NodeBox {
   id: string;
@@ -41,13 +58,6 @@ interface NodeBox {
   y: number;
 }
 
-interface ViewBox {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 /** 视口状态：zoom 为相对 fit-all 视图的倍数；pan 在 translate(scale) 外层（viewBox 用户单位） */
 interface ViewState {
   zoom: number;
@@ -55,11 +65,7 @@ interface ViewState {
   panY: number;
 }
 
-// ===== 紧凑布局参数（单行徽章 + 列内居中堆叠） =====
-const BADGE_W = 120;
-const BADGE_H = 30;
-const GAP_COL = 36; // 列间距（水平）
-const GAP_ROW = 14; // 列内行距（垂直）
+// ===== 紧凑布局参数（单行徽章 + 层内居中展开；尺寸与间距见 light-canvas-layout） =====
 /** 列聚类容差：半个编辑器节点宽；ELK 列距（≥200）远大于容差，同列 x 严格对齐 */
 const COL_TOL = 84;
 
@@ -79,11 +85,9 @@ const LINE_WIDTH = 1.6;
 /** 同源多出边 / 同汇多入边的扇形错位间距 */
 const EDGE_OUT_GAP = 12;
 const EDGE_IN_GAP = 10;
-/** 贝塞尔控制点水平伸出量：d = clamp(dx/2, 24, 96) */
+/** 贝塞尔控制点沿主轴的伸出量：d = clamp(主轴间距/2, 24, 96) */
 const CTRL_MIN = 24;
 const CTRL_MAX = 96;
-/** viewBox 外边距 */
-const VB_PAD = 28;
 
 const HOME_VIEW: ViewState = { zoom: 1, panX: 0, panY: 0 };
 
@@ -107,7 +111,30 @@ function typeColor(type: string): { fill: string; stroke: string } {
 }
 
 export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
-  const { nodes, edges, viewBox } = useMemo(() => {
+  // ===== 容器尺寸：决定主轴方向与 fit 上限（布局阶段同步测量，首帧就是最终排法） =====
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [container, setContainer] = useState<Size | null>(null);
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      setContainer((prev) =>
+        prev && prev.w === rect.width && prev.h === rect.height
+          ? prev
+          : { w: rect.width, h: rect.height }
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  // ===== 分层：只取结构（哪些节点在同一层、层内顺序），坐标在下一步按方向生成 =====
+  const { cols, rawEdges } = useMemo(() => {
     const rawNodes = (dsl?.nodes || []) as any[];
     const rawEdges = (dsl?.edges || []) as any[];
 
@@ -151,17 +178,31 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
     // 3) 仍无锚点的（孤立/起点）→ 各开一列排最右
     for (const node of rest) cols.push({ x: 0, items: [node] });
 
-    // 4) 生成紧凑坐标：列横向等距、列内围绕画布垂直中心对称展开
+    return { cols, rawEdges };
+  }, [dsl]);
+
+  // ===== 主轴方向：未冻结时按当前面板实时选择；用户交互冻结后保持不变 =====
+  const maxPerLayer = cols.reduce((max, col) => Math.max(max, col.items.length), 0);
+  const liveOrientation = pickOrientation(cols.length, maxPerLayer, container);
+  const frozenOrientationRef = useRef<Orientation | null>(null);
+  const orientation = frozenOrientationRef.current ?? liveOrientation;
+  const liveOrientationRef = useRef(liveOrientation);
+  liveOrientationRef.current = liveOrientation;
+
+  const { nodes, edges, viewBox } = useMemo(() => {
+    // 4) 生成紧凑坐标：层沿主轴等距，层内围绕中心线对称展开
+    const vertical = orientation === 'vertical';
     const boxes: NodeBox[] = [];
     cols.forEach((col, ci) => {
       const n = col.items.length;
       col.items.forEach((node, j) => {
+        const cross = j - (n - 1) / 2;
         boxes.push({
           id: node.id,
           title: String(node?.data?.title || node?.type || node.id || ''),
           type: String(node?.type || ''),
-          x: ci * (BADGE_W + GAP_COL),
-          y: (j - (n - 1) / 2) * (BADGE_H + GAP_ROW),
+          x: vertical ? cross * (BADGE_W + GAP_SIBLING) : ci * (BADGE_W + GAP_LAYER),
+          y: vertical ? ci * (BADGE_H + GAP_LAYER) : cross * (BADGE_H + GAP_SIBLING),
         });
       });
     });
@@ -184,12 +225,16 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
       maxX = 400;
       maxY = 200;
     }
-    const vb: ViewBox = {
-      x: minX - VB_PAD,
-      y: minY - VB_PAD,
-      w: maxX - minX + VB_PAD * 2,
-      h: maxY - minY + VB_PAD * 2,
-    };
+    // 节点很少时 fit 会把徽章放得过大，按上限封顶（viewBox 向四周扩开，内容居中）
+    const vb: ViewBox = capViewBox(
+      {
+        x: minX - VB_PAD,
+        y: minY - VB_PAD,
+        w: maxX - minX + VB_PAD * 2,
+        h: maxY - minY + VB_PAD * 2,
+      },
+      container
+    );
 
     return {
       nodes: boxes,
@@ -202,7 +247,7 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
         })),
       viewBox: vb,
     };
-  }, [dsl]);
+  }, [cols, rawEdges, orientation, container]);
 
   // ===== 视口（transform 只影响渲染层；未冻结时 viewBox 恒为 fit 布局框） =====
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -217,7 +262,11 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
   const renderVB = frozenVBRef.current ?? viewBox;
   const freezeVB = useCallback(() => {
     frozenVBRef.current ??= liveVBRef.current;
+    // 方向与 viewBox 一起冻结：视口坐标系是按当时的排法建立的
+    frozenOrientationRef.current ??= liveOrientationRef.current;
   }, []);
+  /** 解冻后方向 / viewBox 要重新取值，而 ref 变化不会触发渲染（视口已在原位时 setView 也会被跳过） */
+  const [, rerender] = useState(0);
 
   const dragRef = useRef<{ px: number; py: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -346,6 +395,8 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
   const resetView = useCallback(() => {
     const wasFrozen = frozenVBRef.current != null;
     frozenVBRef.current = null;
+    frozenOrientationRef.current = null;
+    rerender((n) => n + 1);
     stopAnim();
     if (wasFrozen) setView(HOME_VIEW);
     else animateTo(HOME_VIEW);
@@ -433,6 +484,15 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
       edges.map((e) => {
         const key = `${e.from.id}->${e.to.id}${e.port ? '#' + e.port : ''}`;
         const fan = fanOffsets.get(key) || { out: 0, in: 0 };
+        if (orientation === 'vertical') {
+          // 竖排：下边中点出、上边中点进（d3 linkVertical 风格），扇形错位落在水平方向
+          const x1 = e.from.x + BADGE_W / 2 + fan.out;
+          const y1 = e.from.y + BADGE_H;
+          const x2 = e.to.x + BADGE_W / 2 + fan.in;
+          const y2 = e.to.y;
+          const d = clamp((y2 - y1) * 0.5, CTRL_MIN, CTRL_MAX);
+          return { key, d: `M ${x1} ${y1} C ${x1} ${y1 + d}, ${x2} ${y2 - d}, ${x2} ${y2 - 3}` };
+        }
         const x1 = e.from.x + BADGE_W;
         const y1 = e.from.y + BADGE_H / 2 + fan.out;
         const x2 = e.to.x;
@@ -441,13 +501,17 @@ export const LightCanvas: React.FC<{ dsl: WorkflowDsl }> = ({ dsl }) => {
         const d = clamp((x2 - x1) * 0.5, CTRL_MIN, CTRL_MAX);
         return { key, d: `M ${x1} ${y1} C ${x1 + d} ${y1}, ${x2 - d} ${y2}, ${x2 - 3} ${y2}` };
       }),
-    [edges, fanOffsets]
+    [edges, fanOffsets, orientation]
   );
 
   const zoomPct = Math.round(view.zoom * 100);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <div
+      ref={wrapRef}
+      data-orientation={orientation}
+      style={{ position: 'relative', width: '100%', height: '100%' }}
+    >
       <svg
         ref={svgRef}
         viewBox={`${renderVB.x} ${renderVB.y} ${renderVB.w} ${renderVB.h}`}

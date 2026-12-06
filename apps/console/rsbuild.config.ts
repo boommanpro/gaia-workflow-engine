@@ -19,6 +19,13 @@ if (fs.existsSync(envPath)) {
   Object.assign(process.env, envConfig.parsed);
 }
 
+/**
+ * 静态资源前缀。默认站点根 '/'：相对前缀 './' 在 /chat/<key> 这类深层路由下会被解析成
+ * /chat/static/…，刷新即白屏、favicon 也取不到。electron（app://）与 GitHub Pages 子路径
+ * 各自在 .env.electron / .env.github 里显式覆盖。
+ */
+const ASSET_PREFIX = process.env.ASSET_PREFIX || '/';
+
 export default defineConfig({
   plugins: [pluginReact(), pluginLess()],
   source: {
@@ -40,15 +47,18 @@ export default defineConfig({
     },
   },
   html: {
-    title: 'Gaia — AI Workflow Editor',
+    // 标题、图标只在 index.html 模板里声明（模板自带 <title> 时这里的 title 配置本就不生效）
     template: path.resolve(__dirname, './index.html'),
     templateParameters: {
       // 供 index.html 模板拼接 public 资源路径（favicon 等）
-      assetPrefix: process.env.ASSET_PREFIX || './',
+      assetPrefix: ASSET_PREFIX,
     },
+    // rsbuild 发现 public/favicon.ico 会再注入一条不带 sizes 的 <link rel="icon">，排在模板之后，
+    // 浏览器会优先选它而不是模板里随主题反转的 SVG；图标以模板为准，去掉自动注入的这条
+    tags: (tags) => tags.filter((tag) => !(tag.tag === 'link' && tag.attrs?.rel === 'icon')),
   },
   output: {
-    assetPrefix: process.env.ASSET_PREFIX || './',
+    assetPrefix: ASSET_PREFIX,
     distPath: {
       root: 'dist',
     },

@@ -23,8 +23,6 @@ import { IconPlus, IconRefresh } from '@douyinfe/semi-icons';
 import { useLanguage } from '../../i18n';
 import { agentApi } from '../../agent/api';
 
-const ACCENT = '#4d53e8';
-
 /** 厂商预设（对标 owb PROVIDER_KINDS 精选）：选厂商自动填 baseUrl 模板 + vendor */
 const VENDOR_PRESETS: Record<string, { label: string; baseUrl: string }> = {
   qwen: {
@@ -248,7 +246,7 @@ export const ModelManagement: React.FC = () => {
       dataIndex: 'displayName',
       render: (v: string, e: ModelEntry) => (
         <span>
-          <b style={{ color: '#1a1a1a' }}>{v}</b>
+          <b style={{ color: 'var(--g-text)' }}>{v}</b>
           {e.active && (
             <Tag color="blue" style={{ marginLeft: 8 }}>
               平台默认
@@ -271,7 +269,7 @@ export const ModelManagement: React.FC = () => {
         <span>
           <div>{v}</div>
           {e.contextWindow != null && e.contextWindow > 0 && (
-            <div style={{ fontSize: 11, color: '#999' }}>
+            <div style={{ fontSize: 11, color: 'var(--g-text-muted)' }}>
               {Math.round(e.contextWindow / 1024)}k 窗口
             </div>
           )}
@@ -282,14 +280,16 @@ export const ModelManagement: React.FC = () => {
       title: 'BaseURL',
       dataIndex: 'baseUrl',
       ellipsis: true,
-      render: (v: string) => <span style={{ fontSize: 12, color: '#888' }}>{v}</span>,
+      render: (v: string) => (
+        <span style={{ fontSize: 12, color: 'var(--g-text-muted)' }}>{v}</span>
+      ),
     },
     {
       title: '健康（近 20 次）',
       width: 150,
       render: (_: unknown, e: ModelEntry) => {
         const h = healthFor(e);
-        if (!h) return <span style={{ color: '#bbb', fontSize: 12 }}>暂无流量</span>;
+        if (!h) return <span style={{ color: 'var(--g-text-faint)', fontSize: 12 }}>暂无流量</span>;
         return (
           <Tooltip
             content={`成功率 ${(h.successRate * 100).toFixed(0)}% · 平均 ${h.avgLatencyMs}ms`}
@@ -302,7 +302,7 @@ export const ModelManagement: React.FC = () => {
                   height: 8,
                   borderRadius: '50%',
                   marginRight: 6,
-                  background: h.healthy ? '#22c55e' : '#ef4444',
+                  background: h.healthy ? 'var(--g-success)' : 'var(--g-danger)',
                 }}
               />
               {h.total - h.errors}/{h.total} · {h.avgLatencyMs}ms
@@ -338,19 +338,16 @@ export const ModelManagement: React.FC = () => {
     <div>
       <div style={{ display: 'flex', alignItems: 'flex-end', marginBottom: 16, gap: 12 }}>
         <div style={{ flex: 1 }}>
-          <h2 style={{ margin: 0, fontSize: 16 }}>模型管理</h2>
-          <div style={{ fontSize: 12.5, color: '#888', marginTop: 4 }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--g-text)' }}>
+            模型管理
+          </h2>
+          <div style={{ fontSize: 12.5, color: 'var(--g-text-muted)', marginTop: 4 }}>
             自研引擎的模型条目：多模型条目 + 会话级选择 + 思考档位 +
             测活与健康账本；未配置任何条目时使用服务端内置默认模型。
           </div>
         </div>
         <Button icon={<IconRefresh />} theme="borderless" onClick={() => void reload()} />
-        <Button
-          icon={<IconPlus />}
-          theme="solid"
-          style={{ background: ACCENT }}
-          onClick={openCreate}
-        >
+        <Button icon={<IconPlus />} theme="solid" onClick={openCreate}>
           新建模型
         </Button>
       </div>
@@ -360,21 +357,31 @@ export const ModelManagement: React.FC = () => {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 16,
+          flexWrap: 'wrap',
+          gap: '10px 16px',
           padding: '12px 16px',
-          background: '#fafafc',
-          border: '1px solid #ececf1',
+          background: 'var(--g-bg-sunken)',
+          border: '1px solid var(--g-line)',
           borderRadius: 10,
           marginBottom: 16,
         }}
       >
-        <span style={{ fontSize: 13, color: '#666' }}>
+        <span style={{ fontSize: 13, color: 'var(--g-text-sub)' }}>
           平台默认：{items.find((i) => i.id === activeModelId)?.displayName || '内置模型'}
         </span>
-        <span style={{ fontSize: 13, color: '#666' }}>思考档位（全局）：</span>
+        <span
+          style={{
+            fontSize: 13,
+            color: 'var(--g-text-sub)',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
+          思考档位（全局）：
+        </span>
         <Select<string>
           value={globalThinking}
-          style={{ width: 140 }}
+          style={{ width: 140, flexShrink: 0 }}
           size="small"
           onChange={async (v) => {
             try {
@@ -387,10 +394,19 @@ export const ModelManagement: React.FC = () => {
           }}
           optionList={THINKING_OPTIONS.filter((o) => o.value !== '')}
         />
-        <span style={{ fontSize: 13, color: '#666' }}>历史压缩阈值（全局）：</span>
+        <span
+          style={{
+            fontSize: 13,
+            color: 'var(--g-text-sub)',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+          }}
+        >
+          历史压缩阈值（全局）：
+        </span>
         <Select<number>
           value={compactionThreshold}
-          style={{ width: 100 }}
+          style={{ width: 120, flexShrink: 0 }}
           size="small"
           onChange={async (v) => {
             try {
@@ -407,7 +423,7 @@ export const ModelManagement: React.FC = () => {
           }}
           optionList={COMPACTION_THRESHOLD_OPTIONS.map((v) => ({ value: v, label: `${v}%` }))}
         />
-        <span style={{ fontSize: 12, color: '#aaa' }}>
+        <span style={{ fontSize: 12, color: 'var(--g-text-muted)', flexBasis: '100%' }}>
           会话内可单独切换模型（对话输入框右下角）；条目级思考覆盖优先于全局档位；历史估算达到 窗口
           × 阈值 时自动压缩
         </span>
@@ -421,16 +437,10 @@ export const ModelManagement: React.FC = () => {
         pagination={false}
         empty={
           <div style={{ padding: '28px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: '#888', marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: 'var(--g-text-muted)', marginBottom: 12 }}>
               还没有模型条目，未配置时使用服务端内置默认模型
             </div>
-            <Button
-              size="small"
-              icon={<IconPlus />}
-              theme="solid"
-              style={{ background: ACCENT }}
-              onClick={openCreate}
-            >
+            <Button size="small" icon={<IconPlus />} theme="solid" onClick={openCreate}>
               新建模型
             </Button>
           </div>
@@ -451,7 +461,9 @@ export const ModelManagement: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingTop: 4 }}>
             <div style={{ display: 'flex', gap: 12 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>显示名 *</div>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
+                  显示名 *
+                </div>
                 <Input
                   value={editing.displayName}
                   placeholder="如：GLM-4.6 生产"
@@ -459,7 +471,7 @@ export const ModelManagement: React.FC = () => {
                 />
               </div>
               <div style={{ width: 220 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
                   厂商（决定思考参数映射）
                 </div>
                 <Select<string>
@@ -480,7 +492,9 @@ export const ModelManagement: React.FC = () => {
               </div>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>Base URL *</div>
+              <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
+                Base URL *
+              </div>
               <Input
                 value={editing.baseUrl}
                 placeholder="https://.../v1"
@@ -489,7 +503,7 @@ export const ModelManagement: React.FC = () => {
             </div>
             <div style={{ display: 'flex', gap: 12 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
                   API Key（留空 = 不修改）
                 </div>
                 <Input
@@ -500,7 +514,9 @@ export const ModelManagement: React.FC = () => {
                 />
               </div>
               <div style={{ width: 220 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>上游模型 ID *</div>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
+                  上游模型 ID *
+                </div>
                 <Input
                   value={editing.modelId}
                   placeholder="如 glm-4.6 / qwen3-max"
@@ -510,7 +526,9 @@ export const ModelManagement: React.FC = () => {
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <div style={{ width: 220 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>思考档位覆盖</div>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
+                  思考档位覆盖
+                </div>
                 <Select<string>
                   value={editing.thinkingOverride}
                   style={{ width: '100%' }}
@@ -519,7 +537,7 @@ export const ModelManagement: React.FC = () => {
                 />
               </div>
               <div style={{ width: 160 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
                   maxTokens（可空）
                 </div>
                 <Input
@@ -532,12 +550,14 @@ export const ModelManagement: React.FC = () => {
                   checked={editing.enabled}
                   onChange={(v) => setEditing({ ...editing, enabled: v })}
                 />
-                <span style={{ fontSize: 12, color: '#666', marginLeft: 6 }}>启用</span>
+                <span style={{ fontSize: 12, color: 'var(--g-text-sub)', marginLeft: 6 }}>
+                  启用
+                </span>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
               <div style={{ width: 220 }}>
-                <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
                   上下文窗口（可空）
                 </div>
                 <AutoComplete
@@ -552,13 +572,15 @@ export const ModelManagement: React.FC = () => {
                   }}
                 />
               </div>
-              <span style={{ fontSize: 12, color: '#aaa', flex: 1, lineHeight: 1.6 }}>
+              <span
+                style={{ fontSize: 12, color: 'var(--g-text-muted)', flex: 1, lineHeight: 1.6 }}
+              >
                 模型真实的上下文 token 数；历史压缩与「上下文容量」告警按 窗口 ×
                 阈值（全局设置，默认 80%）触发，留空用平台默认
               </span>
             </div>
             <div>
-              <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>
+              <div style={{ fontSize: 12, color: 'var(--g-text-sub)', marginBottom: 4 }}>
                 extra_body（厂商私有参数 JSON，优先级最高；可空）
               </div>
               <Input
@@ -579,7 +601,12 @@ export const ModelManagement: React.FC = () => {
                 测活
               </Button>
               {testResult && (
-                <span style={{ fontSize: 12.5, color: testResult.ok ? '#22c55e' : '#ef4444' }}>
+                <span
+                  style={{
+                    fontSize: 12.5,
+                    color: testResult.ok ? 'var(--g-success)' : 'var(--g-danger)',
+                  }}
+                >
                   {testResult.ok ? '✓' : '✗'} {testResult.text}
                 </span>
               )}

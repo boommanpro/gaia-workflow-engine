@@ -57,6 +57,12 @@ const initialize = () => {
   //   英文界面且无路可回 —— 实测踩坑。英文体系跟上后再恢复偏好解析。）
   currentLocale = 'zh-CN';
   I18n.locale = 'zh-CN';
+  syncDocumentLang();
+};
+
+/** <html lang> 跟随界面语言（读屏朗读、浏览器翻译提示、CJK 字形回退都看它） */
+const syncDocumentLang = () => {
+  if (typeof document !== 'undefined') document.documentElement.lang = currentLocale;
 };
 
 initialize();
@@ -94,6 +100,7 @@ export const setLanguage = (lang: Language): void => {
   if (currentLocale !== locale) {
     currentLocale = locale;
   }
+  syncDocumentLang();
   // Keep the singleton in sync — this also fires onLanguageChange.
   if (I18n.locale !== locale) {
     I18n.locale = locale;

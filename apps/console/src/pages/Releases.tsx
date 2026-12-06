@@ -11,7 +11,6 @@ import { ReleaseTimeline } from '../components/ReleaseTimeline';
 
 type Lang = 'en' | 'zh';
 
-const ACCENT = '#4d53e8';
 const FONT_STACK =
   "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
@@ -48,7 +47,12 @@ export const Releases = () => {
 
   return (
     <div
-      style={{ fontFamily: FONT_STACK, background: '#fff', color: '#1a1a1a', minHeight: '100vh' }}
+      style={{
+        fontFamily: FONT_STACK,
+        background: 'var(--g-bg)',
+        color: 'var(--g-text)',
+        minHeight: '100vh',
+      }}
     >
       {/* Navigation */}
       <nav
@@ -61,9 +65,9 @@ export const Releases = () => {
           justifyContent: 'space-between',
           padding: '0 48px',
           height: '64px',
-          background: 'rgba(255,255,255,0.9)',
+          background: 'color-mix(in srgb, var(--g-bg) 90%, transparent)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #f0f0f2',
+          borderBottom: '1px solid var(--g-line)',
         }}
       >
         <div
@@ -71,7 +75,7 @@ export const Releases = () => {
           onClick={() => navigate('/')}
         >
           <img src={publicPath('logo.svg')} alt="Gaia" style={{ height: 30, width: 'auto', display: 'block' }} />
-          <div style={{ fontSize: '11px', color: '#999', lineHeight: '16px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--g-text-muted)', lineHeight: '16px' }}>
             {lang === 'zh' ? '盖亚' : 'AI Workflow Editor'}
           </div>
         </div>
@@ -86,7 +90,7 @@ export const Releases = () => {
               border: 'none',
               cursor: 'pointer',
               fontSize: '14px',
-              color: '#555',
+              color: 'var(--g-text-sub)',
               fontWeight: 500,
             }}
           >
@@ -100,9 +104,9 @@ export const Releases = () => {
               border: 'none',
               cursor: 'default',
               fontSize: '14px',
-              color: ACCENT,
+              color: 'var(--g-text)',
               fontWeight: 600,
-              borderBottom: `2px solid ${ACCENT}`,
+              borderBottom: '2px solid var(--g-accent)',
             }}
           >
             {t.nav.releases}
@@ -111,12 +115,12 @@ export const Releases = () => {
             onClick={() => setLang(lang === 'en' ? 'zh' : 'en')}
             style={{
               padding: '6px 14px',
-              border: '1px solid #e0e0e6',
+              border: '1px solid var(--g-line)',
               borderRadius: '6px',
-              background: '#fff',
+              background: 'var(--g-bg)',
               cursor: 'pointer',
               fontSize: '13px',
-              color: '#333',
+              color: 'var(--g-text)',
             }}
           >
             {lang === 'en' ? '中文' : 'EN'}
@@ -125,8 +129,8 @@ export const Releases = () => {
             onClick={() => navigate('/workflows')}
             style={{
               padding: '8px 20px',
-              background: ACCENT,
-              color: '#fff',
+              background: 'var(--g-accent)',
+              color: 'var(--g-accent-fg)',
               border: 'none',
               borderRadius: '6px',
               fontSize: '14px',
@@ -148,7 +152,7 @@ export const Releases = () => {
             >
               {t.title}
             </h1>
-            <p style={{ fontSize: '16px', color: '#666' }}>{t.subtitle}</p>
+            <p style={{ fontSize: '16px', color: 'var(--g-text-sub)' }}>{t.subtitle}</p>
           </div>
 
           <ReleaseTimeline />
@@ -159,12 +163,14 @@ export const Releases = () => {
       <footer
         style={{
           padding: '32px 48px',
-          borderTop: '1px solid #f0f0f2',
+          borderTop: '1px solid var(--g-line)',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: '14px', color: '#999', marginBottom: '4px' }}>{t.footer.desc}</div>
-        <div style={{ fontSize: '13px', color: '#bbb' }}>{t.footer.copyright}</div>
+        <div style={{ fontSize: '14px', color: 'var(--g-text-muted)', marginBottom: '4px' }}>
+          {t.footer.desc}
+        </div>
+        <div style={{ fontSize: '13px', color: 'var(--g-text-faint)' }}>{t.footer.copyright}</div>
       </footer>
     </div>
   );

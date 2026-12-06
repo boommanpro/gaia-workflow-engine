@@ -14,7 +14,7 @@ import { workflowApi } from '../services/workflow-api';
 import { useLanguage, t } from '../i18n';
 import { WorkflowDemoCanvas } from '../components/WorkflowDemoCanvas';
 
-const ACCENT = '#4d53e8';
+const ACCENT = 'var(--g-accent)';
 const FONT_STACK =
   "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
@@ -145,7 +145,12 @@ export const Home = () => {
 
   return (
     <div
-      style={{ fontFamily: FONT_STACK, background: '#fff', color: '#1a1a1a', minHeight: '100vh' }}
+      style={{
+        fontFamily: FONT_STACK,
+        background: 'var(--g-bg)',
+        color: 'var(--g-text)',
+        minHeight: '100vh',
+      }}
     >
       {/* Navigation */}
       <nav
@@ -158,14 +163,14 @@ export const Home = () => {
           justifyContent: 'space-between',
           padding: '0 48px',
           height: '64px',
-          background: 'rgba(255,255,255,0.9)',
+          background: 'color-mix(in srgb, var(--g-bg) 90%, transparent)',
           backdropFilter: 'blur(12px)',
-          borderBottom: '1px solid #f0f0f2',
+          borderBottom: '1px solid var(--g-line)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <img src={publicPath('logo.svg')} alt="Gaia" style={{ height: 30, width: 'auto', display: 'block' }} />
-          <div style={{ fontSize: '11px', color: '#999', lineHeight: '16px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--g-text-muted)', lineHeight: '16px' }}>
             {lang === 'zh' ? t('home.subtitle') : t('home.subtitleAlt')}
           </div>
         </div>
@@ -179,7 +184,7 @@ export const Home = () => {
               border: 'none',
               cursor: 'pointer',
               fontSize: '14px',
-              color: '#555',
+              color: 'var(--g-text-sub)',
               fontWeight: 500,
             }}
           >
@@ -193,7 +198,7 @@ export const Home = () => {
               border: 'none',
               cursor: 'pointer',
               fontSize: '14px',
-              color: '#555',
+              color: 'var(--g-text-sub)',
               fontWeight: 500,
             }}
           >
@@ -207,7 +212,7 @@ export const Home = () => {
               border: 'none',
               cursor: 'pointer',
               fontSize: '14px',
-              color: '#555',
+              color: 'var(--g-text-sub)',
               fontWeight: 500,
             }}
           >
@@ -231,7 +236,7 @@ export const Home = () => {
               }
             }}
             onMouseEnter={(e) => {
-              if (!backendOnline) e.currentTarget.style.background = '#f5f5f7';
+              if (!backendOnline) e.currentTarget.style.background = 'var(--g-bg-hover)';
             }}
             onMouseLeave={(e) => {
               if (!backendOnline) e.currentTarget.style.background = 'transparent';
@@ -242,14 +247,20 @@ export const Home = () => {
                 width: '8px',
                 height: '8px',
                 borderRadius: '50%',
-                background: backendOnline ? '#22c55e' : '#f59e0b',
+                background: backendOnline ? 'var(--g-success)' : 'var(--g-warn)',
               }}
             />
-            <span style={{ color: backendOnline ? '#666' : '#d97706' }}>
+            <span style={{ color: backendOnline ? 'var(--g-text-sub)' : 'var(--g-warn)' }}>
               {backendOnline ? t('status.online') : t('status.offline')}
             </span>
             {!backendOnline && (
-              <span style={{ fontSize: '11px', color: '#999', textDecoration: 'underline' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--g-text-muted)',
+                  textDecoration: 'underline',
+                }}
+              >
                 ⚙
               </span>
             )}
@@ -262,19 +273,19 @@ export const Home = () => {
             style={{
               display: 'flex',
               alignItems: 'center',
-              color: '#555',
+              color: 'var(--g-text-sub)',
               cursor: 'pointer',
               padding: '6px',
               borderRadius: '6px',
               transition: 'background 0.15s, color 0.15s',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.background = '#f5f5f7';
-              e.currentTarget.style.color = '#1a1a1a';
+              e.currentTarget.style.background = 'var(--g-bg-hover)';
+              e.currentTarget.style.color = 'var(--g-text)';
             }}
             onMouseLeave={(e) => {
               e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = '#555';
+              e.currentTarget.style.color = 'var(--g-text-sub)';
             }}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -286,8 +297,8 @@ export const Home = () => {
             style={{
               padding: '7px 16px',
               background: 'transparent',
-              color: '#555',
-              border: '1px solid #d8d8de',
+              color: 'var(--g-text-sub)',
+              border: '1px solid var(--g-line)',
               borderRadius: '6px',
               fontSize: '14px',
               fontWeight: 500,
@@ -299,8 +310,8 @@ export const Home = () => {
               e.currentTarget.style.color = ACCENT;
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = '#d8d8de';
-              e.currentTarget.style.color = '#555';
+              e.currentTarget.style.borderColor = 'var(--g-line)';
+              e.currentTarget.style.color = 'var(--g-text-sub)';
             }}
           >
             {lang === 'zh' ? '管理后台' : 'Admin'}
@@ -310,7 +321,7 @@ export const Home = () => {
             style={{
               padding: '8px 20px',
               background: ACCENT,
-              color: '#fff',
+              color: 'var(--g-accent-fg)',
               border: 'none',
               borderRadius: '6px',
               fontSize: '14px',
@@ -366,7 +377,7 @@ export const Home = () => {
             >
               {t('features.title')}
             </h2>
-            <p style={{ fontSize: '16px', color: '#666' }}>{t('features.subtitle')}</p>
+            <p style={{ fontSize: '16px', color: 'var(--g-text-sub)' }}>{t('features.subtitle')}</p>
           </div>
           <div
             style={{
@@ -382,8 +393,8 @@ export const Home = () => {
                   key={i}
                   style={{
                     padding: '28px',
-                    background: '#fff',
-                    border: '1px solid #f0f0f2',
+                    background: 'var(--g-bg)',
+                    border: '1px solid var(--g-line)',
                     borderRadius: '12px',
                     transition: 'box-shadow 0.2s',
                   }}
@@ -393,7 +404,7 @@ export const Home = () => {
                       width: '48px',
                       height: '48px',
                       borderRadius: '10px',
-                      background: '#f5f5ff',
+                      background: 'var(--g-accent-soft)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -405,7 +416,14 @@ export const Home = () => {
                   <h3 style={{ fontSize: '17px', fontWeight: 600, margin: '0 0 8px' }}>
                     {t(item.titleKey)}
                   </h3>
-                  <p style={{ fontSize: '14px', color: '#666', lineHeight: 1.6, margin: 0 }}>
+                  <p
+                    style={{
+                      fontSize: '14px',
+                      color: 'var(--g-text-sub)',
+                      lineHeight: 1.6,
+                      margin: 0,
+                    }}
+                  >
                     {t(item.descKey)}
                   </p>
                 </div>
@@ -416,7 +434,7 @@ export const Home = () => {
       </section>
 
       {/* How it works */}
-      <section style={{ padding: '80px 48px', background: '#fafafa' }}>
+      <section style={{ padding: '80px 48px', background: 'var(--g-bg-sunken)' }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: '48px' }}>
             <h2
@@ -424,7 +442,7 @@ export const Home = () => {
             >
               {t('steps.title')}
             </h2>
-            <p style={{ fontSize: '16px', color: '#666' }}>{t('steps.subtitle')}</p>
+            <p style={{ fontSize: '16px', color: 'var(--g-text-sub)' }}>{t('steps.subtitle')}</p>
           </div>
           <div
             style={{
@@ -441,7 +459,7 @@ export const Home = () => {
                     height: '56px',
                     borderRadius: '50%',
                     background: ACCENT,
-                    color: '#fff',
+                    color: 'var(--g-accent-fg)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -455,7 +473,7 @@ export const Home = () => {
                 <h3 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 8px' }}>
                   {t(step.titleKey)}
                 </h3>
-                <p style={{ fontSize: '14px', color: '#666', lineHeight: 1.6 }}>
+                <p style={{ fontSize: '14px', color: 'var(--g-text-sub)', lineHeight: 1.6 }}>
                   {t(step.descKey)}
                 </p>
               </div>
@@ -470,7 +488,7 @@ export const Home = () => {
           <h2 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, margin: '0 0 8px' }}>
             {t('tech.title')}
           </h2>
-          <p style={{ fontSize: '15px', color: '#666', marginBottom: '32px' }}>
+          <p style={{ fontSize: '15px', color: 'var(--g-text-sub)', marginBottom: '32px' }}>
             {t('tech.subtitle')}
           </p>
           <div
@@ -486,10 +504,10 @@ export const Home = () => {
                 key={i}
                 style={{
                   padding: '8px 18px',
-                  background: '#f5f5f7',
+                  background: 'var(--g-bg-hover)',
                   borderRadius: '20px',
                   fontSize: '14px',
-                  color: '#333',
+                  color: 'var(--g-text)',
                   fontWeight: 500,
                 }}
               >
@@ -501,7 +519,7 @@ export const Home = () => {
       </section>
 
       {/* Docs */}
-      <section id="docs" style={{ padding: '80px 48px', background: '#fafafa' }}>
+      <section id="docs" style={{ padding: '80px 48px', background: 'var(--g-bg-sunken)' }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: '48px' }}>
             <h2
@@ -509,14 +527,14 @@ export const Home = () => {
             >
               {t('docs.title')}
             </h2>
-            <p style={{ fontSize: '16px', color: '#666' }}>{t('docs.subtitle')}</p>
+            <p style={{ fontSize: '16px', color: 'var(--g-text-sub)' }}>{t('docs.subtitle')}</p>
           </div>
 
           {/* Prerequisites */}
           <div
             style={{
-              background: '#fff',
-              border: '1px solid #f0f0f2',
+              background: 'var(--g-bg)',
+              border: '1px solid var(--g-line)',
               borderRadius: '12px',
               padding: '28px',
               marginBottom: '24px',
@@ -531,10 +549,10 @@ export const Home = () => {
                   key={i}
                   style={{
                     padding: '6px 14px',
-                    background: '#f5f5f7',
+                    background: 'var(--g-bg-hover)',
                     borderRadius: '6px',
                     fontSize: '14px',
-                    color: '#333',
+                    color: 'var(--g-text)',
                     fontFamily: FONT_STACK,
                   }}
                 >
@@ -556,8 +574,8 @@ export const Home = () => {
             {/* Frontend */}
             <div
               style={{
-                background: '#fff',
-                border: '1px solid #f0f0f2',
+                background: 'var(--g-bg)',
+                border: '1px solid var(--g-line)',
                 borderRadius: '12px',
                 padding: '28px',
               }}
@@ -567,9 +585,10 @@ export const Home = () => {
               </h3>
               <pre
                 style={{
-                  background: '#1a1a2e',
-                  color: '#e0e0e0',
-                  padding: '16px',
+                  background: 'var(--g-bg-sunken)',
+                  color: 'var(--g-text-body)',
+                  border: '1px solid var(--g-line)',
+                  padding: '15px',
                   borderRadius: '8px',
                   fontSize: '13px',
                   lineHeight: 1.7,
@@ -579,14 +598,16 @@ export const Home = () => {
               >
                 <code>{FRONTEND_STEPS.join('\n')}</code>
               </pre>
-              <p style={{ fontSize: '13px', color: '#999', margin: 0 }}>{t('docs.frontendNote')}</p>
+              <p style={{ fontSize: '13px', color: 'var(--g-text-muted)', margin: 0 }}>
+                {t('docs.frontendNote')}
+              </p>
             </div>
 
             {/* Backend */}
             <div
               style={{
-                background: '#fff',
-                border: '1px solid #f0f0f2',
+                background: 'var(--g-bg)',
+                border: '1px solid var(--g-line)',
                 borderRadius: '12px',
                 padding: '28px',
               }}
@@ -596,9 +617,10 @@ export const Home = () => {
               </h3>
               <pre
                 style={{
-                  background: '#1a1a2e',
-                  color: '#e0e0e0',
-                  padding: '16px',
+                  background: 'var(--g-bg-sunken)',
+                  color: 'var(--g-text-body)',
+                  border: '1px solid var(--g-line)',
+                  padding: '15px',
                   borderRadius: '8px',
                   fontSize: '13px',
                   lineHeight: 1.7,
@@ -608,15 +630,17 @@ export const Home = () => {
               >
                 <code>{BACKEND_STEPS.join('\n')}</code>
               </pre>
-              <p style={{ fontSize: '13px', color: '#999', margin: 0 }}>{t('docs.backendNote')}</p>
+              <p style={{ fontSize: '13px', color: 'var(--g-text-muted)', margin: 0 }}>
+                {t('docs.backendNote')}
+              </p>
             </div>
           </div>
 
           {/* Deployment Options */}
           <div
             style={{
-              background: '#fff',
-              border: '1px solid #f0f0f2',
+              background: 'var(--g-bg)',
+              border: '1px solid var(--g-line)',
               borderRadius: '12px',
               padding: '28px',
             }}
@@ -637,8 +661,8 @@ export const Home = () => {
                     style={{
                       display: 'inline-block',
                       padding: '3px 10px',
-                      background: '#f0f0ff',
-                      color: ACCENT,
+                      background: 'var(--g-accent-soft)',
+                      color: 'var(--g-text)',
                       borderRadius: '4px',
                       fontSize: '13px',
                       fontWeight: 600,
@@ -647,7 +671,14 @@ export const Home = () => {
                   >
                     {t(item.titleKey)}
                   </div>
-                  <p style={{ fontSize: '13px', color: '#666', lineHeight: 1.6, margin: 0 }}>
+                  <p
+                    style={{
+                      fontSize: '13px',
+                      color: 'var(--g-text-sub)',
+                      lineHeight: 1.6,
+                      margin: 0,
+                    }}
+                  >
                     {t(item.descKey)}
                   </p>
                 </div>
@@ -665,9 +696,9 @@ export const Home = () => {
             margin: '0 auto',
             textAlign: 'center',
             padding: '56px 40px',
-            background: `linear-gradient(135deg, ${ACCENT}, #7b7ff5)`,
+            background: ACCENT,
             borderRadius: '20px',
-            color: '#fff',
+            color: 'var(--g-accent-fg)',
           }}
         >
           <h2 style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 700, margin: '0 0 12px' }}>
@@ -680,7 +711,7 @@ export const Home = () => {
             onClick={() => navigate('/workflows')}
             style={{
               padding: '14px 36px',
-              background: '#fff',
+              background: 'var(--g-accent-fg)',
               color: ACCENT,
               border: 'none',
               borderRadius: '8px',
@@ -698,14 +729,16 @@ export const Home = () => {
       <footer
         style={{
           padding: '32px 48px',
-          borderTop: '1px solid #f0f0f2',
+          borderTop: '1px solid var(--g-line)',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: '14px', color: '#999', marginBottom: '4px' }}>
+        <div style={{ fontSize: '14px', color: 'var(--g-text-muted)', marginBottom: '4px' }}>
           {t('footer.desc')}
         </div>
-        <div style={{ fontSize: '13px', color: '#bbb' }}>{t('footer.copyright')}</div>
+        <div style={{ fontSize: '13px', color: 'var(--g-text-faint)' }}>
+          {t('footer.copyright')}
+        </div>
       </footer>
 
       {/* Server Config Modal */}
@@ -718,7 +751,14 @@ export const Home = () => {
         width={480}
       >
         <div style={{ padding: '8px 0' }}>
-          <p style={{ fontSize: '14px', color: '#666', marginBottom: '16px', lineHeight: 1.6 }}>
+          <p
+            style={{
+              fontSize: '14px',
+              color: 'var(--g-text-sub)',
+              marginBottom: '16px',
+              lineHeight: 1.6,
+            }}
+          >
             {t('serverConfig.desc')}
           </p>
           <Input
@@ -733,7 +773,7 @@ export const Home = () => {
             </SemiButton>
             <SemiButton
               theme="solid"
-              style={{ background: ACCENT, borderRadius: '6px' }}
+              style={{ borderRadius: '6px' }}
               onClick={() => {
                 if (serverUrl.trim()) {
                   updateApiBaseUrl(serverUrl.trim());

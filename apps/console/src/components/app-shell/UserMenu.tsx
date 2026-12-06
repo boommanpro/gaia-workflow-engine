@@ -67,13 +67,6 @@ const Check: React.FC = () => (
   </svg>
 );
 
-const GlobeIcon: React.FC = () => (
-  <Svg>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18" />
-  </Svg>
-);
-
 const SunIcon: React.FC = () => (
   <Svg>
     <circle cx="12" cy="12" r="4" />
@@ -159,10 +152,10 @@ const HoverRow: React.FC<{
 
 /* ---------------- 组件 ---------------- */
 
-type SubKey = 'language' | 'theme';
+type SubKey = 'theme';
 
 export const UserMenu: React.FC = () => {
-  const lang = useLanguage();
+  useLanguage();
   const theme = useThemeMode();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -226,7 +219,6 @@ export const UserMenu: React.FC = () => {
     { value: 'light', label: t('shell.themeLight') },
     { value: 'dark', label: t('shell.themeDark') },
   ];
-  const langLabel = lang === 'zh' ? t('shell.languageZh') : t('shell.languageEn');
   const themeLabel = theme === 'dark' ? t('shell.themeDark') : t('shell.themeLight');
 
   return (
@@ -332,43 +324,8 @@ export const UserMenu: React.FC = () => {
 
             <div style={{ height: 1, background: CHAT.lineSoft, margin: '0 4px 6px' }} />
 
-            {/* 语言 */}
-            <div
-              style={{ position: 'relative' }}
-              onMouseLeave={() => setOpenSub((v) => (v === 'language' ? null : v))}
-            >
-              <HoverRow
-                onClick={() => setOpenSub((v) => (v === 'language' ? null : 'language'))}
-                onMouseEnter={() => setOpenSub('language')}
-                active={openSub === 'language'}
-              >
-                <span style={{ display: 'flex', color: CHAT.textSub }}>
-                  <GlobeIcon />
-                </span>
-                <span style={{ flex: 1, color: CHAT.text }}>{t('shell.language')}</span>
-                <span style={{ fontSize: 12.5, color: CHAT.textMuted }}>{langLabel}</span>
-                <span style={{ display: 'flex', color: CHAT.textMuted }}>
-                  <Chevron dir="right" />
-                </span>
-              </HoverRow>
-
-              {openSub === 'language' && (
-                <div style={submenuStyle}>
-                  {/* 语言切换暂缓开放：先把中文体验打磨稳定，两套文案的维护成本之后再说 */}
-                  <div
-                    style={{
-                      padding: '10px 14px',
-                      color: CHAT.textMuted,
-                      fontSize: 12,
-                      lineHeight: 1.6,
-                      whiteSpace: 'pre-line',
-                    }}
-                  >
-                    {t('shell.langPendingNote')}
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* 语言切换暂缓开放（i18n/index.ts 恒定中文）。此前这里有一行「语言」菜单，
+              点开只有一句「待实现」——没有功能的入口先不展示；英文体系跟上后从 git 历史取回 */}
 
             {/* 主题 */}
             <div

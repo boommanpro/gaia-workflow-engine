@@ -7,7 +7,7 @@
  *
  * tab 状态落在 URL hash 上：可收藏、可分享、可前进后退（URL 即状态）。
  *
- * 输入即发起一段新对话 → 创建会话并跳转到 /c/:key（AI 工作区），
+ * 输入即发起一段新对话 → 创建会话并跳转到 /chat/:key（AI 工作区），
  * 由工作区自动发送首条消息。这就是「以对话为核心创建 API」的入口。
  *
  * 布局：flex column + 内容区 flex:1，内容不足一屏时 footer 贴底。
@@ -21,8 +21,6 @@ import ReleaseTimeline from '../components/ReleaseTimeline';
 import ContentTopNav from '../components/ContentTopNav';
 import { setInitialPrompt } from '../agent/initialPrompt';
 import { useAgent } from '../agent';
-
-const ACCENT = '#4d53e8';
 
 const EXAMPLES = ['landing.chip1', 'landing.chip2', 'landing.chip3', 'landing.chip4'];
 
@@ -111,7 +109,7 @@ export const LandingPage: React.FC = () => {
       const key = await createSession();
       // 带上目标会话：工作区只在 URL 落到这个会话时才消费这条消息
       setInitialPrompt(prompt, key, images.length > 0 ? images : undefined);
-      navigate(`/c/${key}`);
+      navigate(`/chat/${key}`);
     } catch {
       // 创建失败也不阻塞输入
       setBusy(false);
@@ -128,12 +126,12 @@ export const LandingPage: React.FC = () => {
   return (
     <div
       style={{
-        height: '100vh',
+        height: '100%',
         overflowY: 'auto',
         display: 'flex',
         flexDirection: 'column',
-        background: 'radial-gradient(1200px 500px at 50% -10%, #f3f3ff 0%, #ffffff 55%)',
-        color: '#1a1a1a',
+        background: 'var(--g-bg)',
+        color: 'var(--g-text)',
       }}
     >
       <ContentTopNav
@@ -156,7 +154,7 @@ export const LandingPage: React.FC = () => {
               {t('landing.title')}
             </h1>
             <p
-              className="mt-4 max-w-[720px] text-center leading-relaxed text-[#666]"
+              className="mt-4 max-w-[720px] text-center leading-relaxed text-[var(--g-text-sub)]"
               style={{ fontSize: 'clamp(15px, 1.1vw, 17px)' }}
             >
               {t('landing.subtitle')}
@@ -164,8 +162,8 @@ export const LandingPage: React.FC = () => {
 
             {/* 大输入框：支持图片（点击选择 / 粘贴 / 拖拽），四周留出内边距 */}
             <div
-              className="mt-10 w-full rounded-[26px] border bg-white p-6 shadow-[0_14px_44px_rgba(0,0,0,0.08)] transition-colors"
-              style={{ borderColor: dragOver ? ACCENT : '#e8e8f0' }}
+              className="mt-10 w-full rounded-[26px] border bg-[var(--g-bg-raised)] p-6 shadow-[0_14px_44px_rgba(0,0,0,0.08)] transition-colors"
+              style={{ borderColor: dragOver ? 'var(--g-accent)' : 'var(--g-line)' }}
               onDragOver={(e) => {
                 e.preventDefault();
                 if (!dragOver) setDragOver(true);
@@ -185,12 +183,12 @@ export const LandingPage: React.FC = () => {
                         src={src}
                         alt=""
                         className="h-20 w-20 rounded-xl object-cover"
-                        style={{ border: '1px solid #ececf2' }}
+                        style={{ border: '1px solid var(--g-line)' }}
                       />
                       <button
                         onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                        className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full text-white"
-                        style={{ background: '#3a3a42' }}
+                        className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full"
+                        style={{ background: 'var(--g-accent)', color: 'var(--g-accent-fg)' }}
                         aria-label={t('landing.removeImage')}
                         title={t('landing.removeImage')}
                       >
@@ -225,15 +223,14 @@ export const LandingPage: React.FC = () => {
                 placeholder={t('landing.placeholder')}
                 rows={10}
                 className="w-full resize-none border-0 bg-transparent px-2 py-2 text-[17px] leading-relaxed outline-none"
-                style={{ color: '#1a1a1a', fontFamily: 'inherit' }}
+                style={{ color: 'var(--g-text)', fontFamily: 'inherit' }}
               />
 
               <div className="flex items-center justify-between px-2 pb-1 pt-3">
                 <div className="flex items-center gap-3">
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border transition-colors hover:border-[#c9c9ff] hover:text-[#4d53e8]"
-                    style={{ borderColor: '#ececf2', color: '#666' }}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--g-line)] text-[var(--g-text-sub)] transition-colors hover:border-[var(--g-text-sub)] hover:text-[var(--g-text)]"
                     title={t('landing.attach')}
                     aria-label={t('landing.attach')}
                   >
@@ -256,7 +253,7 @@ export const LandingPage: React.FC = () => {
 
                   {/* 历史对话入口已移除：会话统一在 /chat 工作区侧栏管理 */}
 
-                  <span className="text-[12px] text-[#aaa]">
+                  <span className="text-[12px] text-[var(--g-text-muted)]">
                     {images.length > 0 ? `${images.length}/${MAX_IMAGES}` : t('landing.examples')} ·
                     Enter ↵
                   </span>
@@ -264,8 +261,8 @@ export const LandingPage: React.FC = () => {
                 <button
                   onClick={() => void handleSend()}
                   disabled={(!text.trim() && images.length === 0) || busy}
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-white transition-opacity disabled:opacity-40"
-                  style={{ background: ACCENT }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-opacity disabled:opacity-40"
+                  style={{ background: 'var(--g-accent)', color: 'var(--g-accent-fg)' }}
                   aria-label={t('landing.send')}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -290,7 +287,7 @@ export const LandingPage: React.FC = () => {
                 <button
                   key={k}
                   onClick={() => setText(t(k))}
-                  className="rounded-full border border-[#eee] bg-white px-4 py-2 text-[13px] text-[#555] transition-colors hover:border-[#c9c9ff] hover:text-[#4d53e8]"
+                  className="rounded-full border border-[var(--g-line)] bg-[var(--g-bg)] px-4 py-2 text-[13px] text-[var(--g-text-sub)] transition-colors hover:border-[var(--g-text-sub)] hover:text-[var(--g-text)]"
                 >
                   {t(k)}
                 </button>
@@ -309,9 +306,13 @@ export const LandingPage: React.FC = () => {
               >
                 {t('landing.demoTitle')}
               </h2>
-              <p className="mt-2 text-[15px] text-[#666]">{t('landing.demoSubtitle')}</p>
+              <p className="mt-2 text-[15px] text-[var(--g-text-sub)]">
+                {t('landing.demoSubtitle')}
+              </p>
             </div>
-            <div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #f0f0f2' }}>
+            <div
+              style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid var(--g-line)' }}
+            >
               <WorkflowDemoCanvas height="clamp(560px, calc(100vh - 260px), 1000px)" />
             </div>
           </div>
@@ -320,21 +321,21 @@ export const LandingPage: React.FC = () => {
         {/* ---------- 发布日志 tab：单列，标题区 + 时间线 ---------- */}
         {tab === 'releases' && (
           <div className="mx-auto w-full max-w-[1120px] px-6 py-10 sm:px-10">
-            <div className="mb-8 border-b pb-6" style={{ borderColor: '#eee' }}>
+            <div className="mb-8 border-b pb-6" style={{ borderColor: 'var(--g-line)' }}>
               <h2
                 className="text-[26px] font-bold sm:text-[32px]"
                 style={{ letterSpacing: '-0.02em' }}
               >
                 {t('releases.title')}
               </h2>
-              <p className="mt-2 text-[15px] text-[#666]">{t('releases.subtitle')}</p>
+              <p className="mt-2 text-[15px] text-[var(--g-text-sub)]">{t('releases.subtitle')}</p>
             </div>
             <ReleaseTimeline />
           </div>
         )}
       </main>
 
-      <footer className="py-8 text-center text-xs text-[#bbb]">
+      <footer className="py-8 text-center text-xs text-[var(--g-text-faint)]">
         © 2026 Gaia · {t('landing.footer')}
       </footer>
     </div>

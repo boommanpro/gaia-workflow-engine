@@ -779,7 +779,10 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
   return (
     <div>
       {/* 默认执行引擎：三列卡片选择，描述与文档链接直接可见（2026-10-17 布局优化） */}
-      <Typography.Title heading={5} style={{ marginBottom: 4 }}>
+      <Typography.Title
+        heading={6}
+        style={{ marginBottom: 4, fontSize: 16, fontWeight: 600, color: 'var(--g-text)' }}
+      >
         默认执行引擎
       </Typography.Title>
       <Typography.Text type="tertiary" style={{ fontSize: 12.5, display: 'block' }}>
@@ -816,9 +819,9 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                 gap: 8,
                 padding: '14px 16px 12px',
                 background: selected ? 'rgba(77, 83, 232, 0.04)' : 'transparent',
-                border: selected ? '1px solid var(--g-accent, #4d53e8)' : '1px solid #e8e8ea',
+                border: selected ? '1px solid var(--g-accent)' : '1px solid #e8e8ea',
                 borderRadius: 10,
-                boxShadow: selected ? 'inset 0 0 0 1px var(--g-accent, #4d53e8)' : 'none',
+                boxShadow: selected ? 'inset 0 0 0 1px var(--g-accent)' : 'none',
                 cursor: 'pointer',
                 outline: 'none',
               }}
@@ -830,9 +833,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                     width: 14,
                     height: 14,
                     borderRadius: '50%',
-                    border: selected
-                      ? '1.5px solid var(--g-accent, #4d53e8)'
-                      : '1.5px solid #c6c9d0',
+                    border: selected ? '1.5px solid var(--g-accent)' : '1.5px solid #c6c9d0',
                     background: '#fff',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -845,7 +846,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                         width: 7,
                         height: 7,
                         borderRadius: '50%',
-                        background: 'var(--g-accent, #4d53e8)',
+                        background: 'var(--g-accent)',
                       }}
                     />
                   )}
@@ -865,7 +866,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                       lineHeight: '18px',
                       padding: '0 8px',
                       borderRadius: 999,
-                      color: 'var(--g-accent, #4d53e8)',
+                      color: 'var(--g-accent)',
                       background: 'rgba(77, 83, 232, 0.07)',
                       border: '1px solid rgba(77, 83, 232, 0.28)',
                     }}
@@ -905,7 +906,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                       gap: 4,
                       fontSize: 12.5,
                       fontWeight: 600,
-                      color: 'var(--g-accent, #4d53e8)',
+                      color: 'var(--g-accent)',
                       textDecoration: 'none',
                       flexShrink: 0,
                     }}
@@ -993,10 +994,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
               color: '#6b7078',
             }}
           >
-            <IconInfoCircle
-              size="small"
-              style={{ color: 'var(--g-accent, #4d53e8)', flexShrink: 0 }}
-            />
+            <IconInfoCircle size="small" style={{ color: 'var(--g-accent)', flexShrink: 0 }} />
             <span>
               自研引擎无需连接配置：模型条目在下方「模型管理」维护，未配置时使用内置默认模型。
             </span>
@@ -1021,7 +1019,10 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
               gap: 12,
             }}
           >
-            <Typography.Title heading={5} style={{ marginBottom: 4 }}>
+            <Typography.Title
+              heading={6}
+              style={{ marginBottom: 4, fontSize: 16, fontWeight: 600, color: 'var(--g-text)' }}
+            >
               火山方舟托管（Managed Agents）
             </Typography.Title>
             <a
@@ -1035,7 +1036,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                 gap: 4,
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: 'var(--g-accent, #4d53e8)',
+                color: 'var(--g-accent)',
                 textDecoration: 'none',
                 flexShrink: 0,
               }}
@@ -1182,7 +1183,10 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
             }}
           >
             <div>
-              <Typography.Title heading={5} style={{ marginBottom: 4 }}>
+              <Typography.Title
+                heading={6}
+                style={{ marginBottom: 4, fontSize: 16, fontWeight: 600, color: 'var(--g-text)' }}
+              >
                 AgentScope Service（自托管）
               </Typography.Title>
               <Typography.Text type="tertiary" style={{ fontSize: 12.5, display: 'block' }}>
@@ -1202,7 +1206,7 @@ const ModelConfigTab: React.FC<ModelConfigTabProps> = ({
                 gap: 4,
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: 'var(--g-accent, #4d53e8)',
+                color: 'var(--g-accent)',
                 textDecoration: 'none',
                 flexShrink: 0,
               }}
@@ -1436,7 +1440,7 @@ export const AgentConfigManagement: React.FC = () => {
       <Tabs
         type="line"
         tabBarExtraContent={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Button loading={exporting} onClick={() => void handleExport()}>
               {t('agent.config.export')}
             </Button>

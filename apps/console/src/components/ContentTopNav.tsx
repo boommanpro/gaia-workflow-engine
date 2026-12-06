@@ -9,12 +9,11 @@
  * 右侧统一挂载服务端连接状态灯，桌面端横向展开，移动端折叠为抽屉。
  */
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useLanguage, t } from '../i18n';
+import { useThemeMode } from '../chat/theme';
 import { ConnectionStatus } from './ConnectionStatus';
 import { publicPath } from '../utils/public-path';
-
-const ACCENT = '#4d53e8';
 
 /**
  * 常规站点入口。
@@ -22,17 +21,20 @@ const ACCENT = '#4d53e8';
  * API 文档收敛到工作流管理行内按钮，这里只保留管理后台。
  */
 const LINKS: { key: string; path: string }[] = [
-  { key: 'landing.admin', path: '/admin/workflows' },
+  { key: 'landing.admin', path: '/workflows' },
 ];
 
-/** 品牌标识：orbit+字标横排组合标识，与 /workflows 左上角（AppShell RailBrand）一致 */
-const BrandMark: React.FC = () => (
-  <img
-    src={publicPath('logo-lockup.svg')}
-    alt="Gaia"
-    style={{ height: 32, width: 'auto', display: 'block' }}
-  />
-);
+/** 品牌标识：orbit+字标横排组合标识，与 /workflows 左上角（AppShell RailBrand）一致；暗色主题用反白版 */
+const BrandMark: React.FC = () => {
+  const mode = useThemeMode();
+  return (
+    <img
+      src={publicPath(mode === 'dark' ? 'logo-lockup-dark.svg' : 'logo-lockup.svg')}
+      alt="Gaia"
+      style={{ height: 32, width: 'auto', display: 'block' }}
+    />
+  );
+};
 
 export const ContentTopNav: React.FC<{
   /** 当前高亮的路径；不传则按 location 自动判断 */
@@ -47,7 +49,6 @@ export const ContentTopNav: React.FC<{
   onTabChange?: (key: string) => void;
 }> = ({ active, showCta = true, tabs, activeTab, onTabChange }) => {
   useLanguage();
-  const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
 
@@ -60,15 +61,15 @@ export const ContentTopNav: React.FC<{
         position: 'sticky',
         top: 0,
         zIndex: 50,
-        background: 'rgba(255,255,255,0.92)',
+        background: 'color-mix(in srgb, var(--g-bg) 92%, transparent)',
         backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid #f0f0f2',
+        borderBottom: '1px solid var(--g-line)',
       }}
     >
       <div className="mx-auto flex h-[60px] max-w-[1200px] items-center justify-between px-4 sm:px-6">
-        <button onClick={() => navigate('/')} style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}>
+        <Link to="/" style={{ display: 'inline-block', cursor: 'pointer' }}>
           <BrandMark />
-        </button>
+        </Link>
 
         {/* 桌面端：首页为顶部 tab，站点页为常规导航 */}
         <nav className="hidden items-center gap-1 md:flex">
@@ -79,26 +80,28 @@ export const ContentTopNav: React.FC<{
                   onClick={() => onTabChange?.(tb.key)}
                   className="rounded-lg px-3.5 py-2 text-sm font-medium transition-colors"
                   style={{
-                    color: activeTab === tb.key ? ACCENT : '#555',
-                    background: activeTab === tb.key ? '#f3f3ff' : 'transparent',
+                    color: activeTab === tb.key ? 'var(--g-text)' : 'var(--g-text-sub)',
+                    background: activeTab === tb.key ? 'var(--g-bg-hover)' : 'transparent',
                   }}
                 >
                   {t(tb.labelKey)}
                 </button>
               ))
             : LINKS.map((l) => (
-                <button
+                <Link
                   key={l.path}
-                  onClick={() => navigate(l.path)}
+                  to={l.path}
                   className="rounded-lg px-3.5 py-2 text-sm font-medium transition-colors"
                   style={{
-                    color: isActive(l.path) ? ACCENT : '#555',
-                    background: isActive(l.path) ? '#f3f3ff' : 'transparent',
-                    border: `1px solid ${isActive(l.path) ? '#c9caff' : '#d8d8de'}`,
+                    color: isActive(l.path) ? 'var(--g-text)' : 'var(--g-text-sub)',
+                    background: isActive(l.path) ? 'var(--g-bg-hover)' : 'transparent',
+                    border: `1px solid ${
+                      isActive(l.path) ? 'var(--g-accent-border)' : 'var(--g-line)'
+                    }`,
                   }}
                 >
                   {t(l.key)}
-                </button>
+                </Link>
               ))}
         </nav>
 
@@ -107,38 +110,40 @@ export const ContentTopNav: React.FC<{
           {hasTabs && (
             <nav className="hidden items-center gap-1 md:flex">
               {LINKS.map((l) => (
-                <button
+                <Link
                   key={l.path}
-                  onClick={() => navigate(l.path)}
+                  to={l.path}
                   className="rounded-lg px-3.5 py-2 text-sm font-medium transition-colors"
                   style={{
-                    color: isActive(l.path) ? ACCENT : '#555',
-                    background: isActive(l.path) ? '#f3f3ff' : 'transparent',
-                    border: `1px solid ${isActive(l.path) ? '#c9caff' : '#d8d8de'}`,
+                    color: isActive(l.path) ? 'var(--g-text)' : 'var(--g-text-sub)',
+                    background: isActive(l.path) ? 'var(--g-bg-hover)' : 'transparent',
+                    border: `1px solid ${
+                      isActive(l.path) ? 'var(--g-accent-border)' : 'var(--g-line)'
+                    }`,
                   }}
                 >
                   {t(l.key)}
-                </button>
+                </Link>
               ))}
             </nav>
           )}
           {showCta && (
-            <button
-              onClick={() => navigate('/')}
-              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-white sm:block"
-              style={{ background: ACCENT }}
+            <Link
+              to="/"
+              className="hidden rounded-lg px-3 py-1.5 text-sm font-medium sm:block"
+              style={{ background: 'var(--g-accent)', color: 'var(--g-accent-fg)' }}
             >
               {t('landing.workspace')}
-            </button>
+            </Link>
           )}
           <ConnectionStatus />
           {/* 移动端抽屉开关 */}
           <button
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#eee] md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--g-line)] text-[var(--g-text-body)] md:hidden"
             onClick={() => setOpen((v) => !v)}
             aria-label="menu"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="4" y1="7" x2="20" y2="7" />
               <line x1="4" y1="12" x2="20" y2="12" />
               <line x1="4" y1="17" x2="20" y2="17" />
@@ -149,7 +154,7 @@ export const ContentTopNav: React.FC<{
 
       {/* 移动端下拉抽屉：首页展示 tabs，站点页展示常规导航 */}
       {open && (
-        <div className="border-t border-[#f0f0f2] bg-white px-4 py-2 md:hidden">
+        <div className="border-t border-[var(--g-line)] bg-[var(--g-bg)] px-4 py-2 md:hidden">
           {hasTabs &&
             tabs!.map((tb) => (
               <button
@@ -160,37 +165,36 @@ export const ContentTopNav: React.FC<{
                 }}
                 className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium"
                 style={{
-                  color: activeTab === tb.key ? ACCENT : '#333',
-                  background: activeTab === tb.key ? '#f3f3ff' : 'transparent',
+                  color: activeTab === tb.key ? 'var(--g-text)' : 'var(--g-text-body)',
+                  background: activeTab === tb.key ? 'var(--g-bg-hover)' : 'transparent',
                 }}
               >
                 {t(tb.labelKey)}
               </button>
             ))}
           {LINKS.map((l) => (
-            <button
+            <Link
               key={l.path}
-              onClick={() => {
-                navigate(l.path);
-                setOpen(false);
-              }}
+              to={l.path}
+              onClick={() => setOpen(false)}
               className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium"
-              style={{ color: isActive(l.path) ? ACCENT : '#333', background: isActive(l.path) ? '#f3f3ff' : 'transparent' }}
+              style={{
+                color: isActive(l.path) ? 'var(--g-text)' : 'var(--g-text-body)',
+                background: isActive(l.path) ? 'var(--g-bg-hover)' : 'transparent',
+              }}
             >
               {t(l.key)}
-            </button>
+            </Link>
           ))}
           {showCta && (
-            <button
-              onClick={() => {
-                navigate('/');
-                setOpen(false);
-              }}
-              className="mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium text-white"
-              style={{ background: ACCENT }}
+            <Link
+              to="/"
+              onClick={() => setOpen(false)}
+              className="mt-1 block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium"
+              style={{ background: 'var(--g-accent)', color: 'var(--g-accent-fg)' }}
             >
               {t('landing.workspace')}
-            </button>
+            </Link>
           )}
         </div>
       )}

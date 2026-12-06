@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Toast } from '@douyinfe/semi-ui';
 
+import { appConfirm } from '../safe-modal';
 import {
   loadExpandedFolders,
   loadUnfiledOpen,
@@ -26,7 +27,14 @@ interface ProjectRailProps {
   onSelect: (sessionKey: string) => void;
   /** 在指定项目内新建任务（打开新建任务弹窗并预选该项目）；null = 未分组起点 */
   onNewTask: (folderId: number | null) => void;
+  /** 会话链接地址（透传给 SessionList） */
+  sessionHref?: (sessionKey: string) => string;
+  /** 是否高亮当前会话（不在对话页时应为 false，透传给 SessionList） */
+  highlightCurrent?: boolean;
 }
+
+/** 侧栏里可用 ↑ ↓ 逐行移动焦点的行 */
+const ROVING_SELECTOR = '.g-group-row, .g-session-link';
 
 const PlusIcon: React.FC<{ size?: number }> = ({ size = 13 }) => (
   <svg
@@ -124,34 +132,20 @@ const MenuItem: React.FC<{ danger?: boolean; onClick: () => void; children: Reac
 }) => (
   <button
     type="button"
+    role="menuitem"
+    className={`g-menu-item${danger ? ' is-danger' : ''}`}
     onClick={onClick}
-    style={{
-      width: '100%',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 9,
-      border: 'none',
-      background: 'transparent',
-      color: danger ? CHAT.danger : CHAT.textBody,
-      padding: '7px 9px',
-      borderRadius: 8,
-      fontSize: 12.5,
-      cursor: 'pointer',
-      textAlign: 'left',
-      fontFamily: 'inherit',
-    }}
-    onMouseEnter={(e) => {
-      e.currentTarget.style.background = CHAT.hover;
-    }}
-    onMouseLeave={(e) => {
-      e.currentTarget.style.background = 'transparent';
-    }}
   >
     {children}
   </button>
 );
 
-export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask }) => {
+export const ProjectRail: React.FC<ProjectRailProps> = ({
+  onSelect,
+  onNewTask,
+  sessionHref,
+  highlightCurrent,
+}) => {
   useLanguage();
   const { folders, createFolder, renameFolder, deleteFolder, sessions, currentSessionKey } =
     useAgent();
@@ -230,10 +224,16 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
       setMenu(null);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenu(null);
+      if (e.key === 'Escape') {
+        setMenu(null);
+        // 键盘关闭后焦点回到触发按钮，不丢到页面开头
+        anchorRef.current?.focus();
+      }
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
+    // 菜单一打开就把焦点放进第一项：键盘用户可直接 Tab / Enter 操作
+    document.getElementById('project-menu')?.querySelector<HTMLElement>('button')?.focus();
     return () => {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
@@ -294,48 +294,37 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
     }
   }, [editingId, editingName, renameFolder]);
 
+  /** 删除项目：与删除会话同一套确认弹窗（不用浏览器原生 confirm） */
   const handleDelete = useCallback(
-    async (id: number) => {
-      if (!window.confirm(t('shell.deleteProjectConfirm'))) return;
-      try {
-        await deleteFolder(id);
-      } catch (e) {
-        Toast.error(`${t('shell.projectDeleteFailed')}${(e as Error).message || ''}`);
-      }
+    (id: number) => {
+      appConfirm({
+        title: t('shell.deleteProjectTitle'),
+        content: t('shell.deleteProjectConfirm'),
+        okType: 'danger',
+        okText: t('Delete'),
+        cancelText: t('Cancel'),
+        onOk: async () => {
+          try {
+            await deleteFolder(id);
+          } catch (e) {
+            Toast.error(`${t('shell.projectDeleteFailed')}${(e as Error).message || ''}`);
+          }
+        },
+      });
     },
     [deleteFolder]
   );
 
-  const rowStyle: React.CSSProperties = {
-    width: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    gap: 7,
-    border: 'none',
-    background: 'transparent',
-    color: CHAT.text,
-    padding: '6px 8px',
-    borderRadius: 8,
-    fontSize: 12.5,
-    cursor: 'pointer',
-    textAlign: 'left',
-    fontFamily: 'inherit',
-  };
-
-  /** 行 hover 露出的方形小按钮 */
-  const rowBtnStyle: React.CSSProperties = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 22,
-    height: 22,
-    border: 'none',
-    borderRadius: 6,
-    background: 'transparent',
-    color: CHAT.textMuted,
-    cursor: 'pointer',
-    flexShrink: 0,
-    padding: 0,
+  /** ↑ ↓ 在分组行与会话行之间逐行移动焦点（输入框、行内按钮里的按键不拦截） */
+  const handleRovingKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const target = e.target as HTMLElement;
+    if (!target.matches(ROVING_SELECTOR)) return;
+    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(ROVING_SELECTOR));
+    const next = rows[rows.indexOf(target) + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
   };
 
   const inputStyle: React.CSSProperties = {
@@ -359,29 +348,22 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
     onToggle: () => void,
     icon: React.ReactNode,
     label: string,
-    actions?: React.ReactNode,
-    extraStyle?: React.CSSProperties
+    actions?: React.ReactNode
   ) => (
     <div
       key={key}
       role="button"
+      tabIndex={0}
       aria-expanded={isOpen}
+      className="g-group-row"
       onClick={onToggle}
-      style={{
-        ...rowStyle,
-        ...(isOpen ? { background: CHAT.hover, color: CHAT.text } : null),
-        marginBottom: 1,
-        ...extraStyle,
-      }}
-      onMouseEnter={(e) => {
-        if (!isOpen) e.currentTarget.style.background = CHAT.hover;
-        const acts = e.currentTarget.querySelector('.group-actions') as HTMLElement | null;
-        if (acts) acts.style.opacity = '1';
-      }}
-      onMouseLeave={(e) => {
-        if (!isOpen) e.currentTarget.style.background = 'transparent';
-        const acts = e.currentTarget.querySelector('.group-actions') as HTMLElement | null;
-        if (acts) acts.style.opacity = '0';
+      onKeyDown={(e) => {
+        // 只响应落在行本身的按键：行内「更多 / 新建」按钮的 Enter 归它们自己
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onToggle();
+        }
       }}
     >
       <span style={{ display: 'flex', flexShrink: 0, color: CHAT.textMuted, width: 12 }}>
@@ -401,26 +383,15 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
       >
         {label}
       </span>
-      {actions && (
-        <span
-          className="group-actions"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 2,
-            flexShrink: 0,
-            opacity: 0,
-            transition: 'opacity .12s',
-          }}
-        >
-          {actions}
-        </span>
-      )}
+      {actions && <span className="g-group-actions">{actions}</span>}
     </div>
   );
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', padding: '2px 8px 10px' }}>
+    <div
+      onKeyDown={handleRovingKey}
+      style={{ height: '100%', overflowY: 'auto', padding: '2px 8px 10px' }}
+    >
       {/* 项目区标题 */}
       <div
         style={{
@@ -441,15 +412,7 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
           aria-label={t('shell.newProject')}
           title={t('shell.newProject')}
           onClick={openCreate}
-          style={rowBtnStyle}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = CHAT.hover;
-            e.currentTarget.style.color = CHAT.textSub;
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = CHAT.textMuted;
-          }}
+          className="g-row-btn"
         >
           <PlusIcon />
         </button>
@@ -511,17 +474,10 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
                 <button
                   type="button"
                   aria-label={t('shell.moreActions')}
+                  aria-haspopup="menu"
                   title={t('shell.moreActions')}
                   onClick={(e) => openMenu(e, f.id)}
-                  style={rowBtnStyle}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = CHAT.bgRaised;
-                    e.currentTarget.style.color = CHAT.textSub;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                    e.currentTarget.style.color = CHAT.textMuted;
-                  }}
+                  className="g-row-btn"
                 >
                   <MoreIcon />
                 </button>
@@ -535,15 +491,7 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
                     expandFolder(f.id);
                     onNewTask(f.id);
                   }}
-                  style={rowBtnStyle}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = CHAT.bgRaised;
-                    e.currentTarget.style.color = CHAT.textSub;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'transparent';
-                    e.currentTarget.style.color = CHAT.textMuted;
-                  }}
+                  className="g-row-btn"
                 >
                   <CirclePlusIcon />
                 </button>
@@ -556,6 +504,8 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
                 hideChrome
                 variant="nested"
                 onSelect={onSelect}
+                sessionHref={sessionHref}
+                highlightCurrent={highlightCurrent}
                 filter={(s) => s.folderId === f.id}
               />
             )}
@@ -584,6 +534,8 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
               hideChrome
               variant="nested"
               onSelect={onSelect}
+              sessionHref={sessionHref}
+              highlightCurrent={highlightCurrent}
               filter={(s) => s.folderId == null}
             />
           )}
@@ -595,6 +547,7 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
         createPortal(
           <div
             id="project-menu"
+            role="menu"
             onClick={(e) => e.stopPropagation()}
             style={{
               position: 'fixed',
@@ -640,7 +593,7 @@ export const ProjectRail: React.FC<ProjectRailProps> = ({ onSelect, onNewTask })
               onClick={() => {
                 const id = menu.folderId;
                 setMenu(null);
-                void handleDelete(id);
+                handleDelete(id);
               }}
             >
               <span style={{ display: 'flex' }}>

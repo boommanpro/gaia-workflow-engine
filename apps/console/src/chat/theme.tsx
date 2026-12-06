@@ -58,21 +58,35 @@ export type ThemeMode = 'light' | 'dark';
 const THEME_STORAGE_KEY = 'gaia.themeMode';
 const THEME_EVENT = 'gaia-theme-change';
 
-export const getThemeMode = (): ThemeMode => {
+/** 用户显式选过的主题；没选过返回 null */
+const readStoredThemeMode = (): ThemeMode | null => {
   try {
     const v = localStorage.getItem(THEME_STORAGE_KEY);
     if (v === 'dark' || v === 'light') return v;
   } catch {
     /* ignore */
   }
-  return 'light';
+  return null;
 };
+
+const systemDarkQuery = (): MediaQueryList | null =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+/** 用户选过就用用户的；没选过跟随系统（index.html 首帧脚本是同一套规则） */
+export const getThemeMode = (): ThemeMode =>
+  readStoredThemeMode() ?? (systemDarkQuery()?.matches ? 'dark' : 'light');
 
 /** 把主题写到 <html data-theme> 与 <body theme-mode>（后者供 Semi 组件跟随） */
 export const applyThemeMode = (mode: ThemeMode): void => {
   const root = document.documentElement;
   root.dataset.theme = mode;
   document.body.setAttribute('theme-mode', mode);
+  // 浏览器地址栏 / 标题栏着色跟随应用底色（--g-bg-app）
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', mode === 'dark' ? '#171717' : '#ffffff');
 };
 
 export const setThemeMode = (mode: ThemeMode): void => {
@@ -88,6 +102,12 @@ export const setThemeMode = (mode: ThemeMode): void => {
 /** 在应用挂载前调用，避免首屏闪烁 */
 export const initThemeMode = (): void => {
   applyThemeMode(getThemeMode());
+  // 没有显式选择时，系统主题切换即时跟随
+  systemDarkQuery()?.addEventListener('change', () => {
+    if (readStoredThemeMode()) return;
+    applyThemeMode(getThemeMode());
+    window.dispatchEvent(new Event(THEME_EVENT));
+  });
 };
 
 export const useThemeMode = (): ThemeMode => {

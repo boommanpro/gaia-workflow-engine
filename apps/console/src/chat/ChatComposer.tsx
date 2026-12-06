@@ -493,7 +493,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           }}
         />
 
+        {/* g-composer-bar：容器查询的宿主——工具栏自身变窄时收起右侧快捷键提示（index.css） */}
         <div
+          className="g-composer-bar"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -503,7 +505,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           }}
         >
           {/* 左侧：「加东西」入口 + 模型 / 上下文等配置插槽 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: '1 1 0' }}>
             <input
               ref={fileRef}
               type="file"
@@ -560,6 +562,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           >
             {!compact && (
               <span
+                className="g-composer-hint"
                 style={{
                   fontSize: 11.5,
                   color: CHAT.textFaint,

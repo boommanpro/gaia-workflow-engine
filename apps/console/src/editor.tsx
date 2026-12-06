@@ -22,6 +22,7 @@ import { setRunWorkflowContext } from './plugins/runtime-plugin/runtime-service'
 import { nodeRegistries } from './nodes';
 import { initialData, emptyWorkflowData } from './initial-data';
 import { useLanguage, t } from './i18n';
+import { useDocumentTitle } from './hooks/use-document-title';
 import { useEditorProps } from './hooks';
 import { applyEditorPrefsSideEffects, getEditorPrefs, useEditorPrefs } from './editor-prefs';
 import {
@@ -524,7 +525,11 @@ export const Editor = () => {
     ...useEditorProps(workflowData, nodeRegistries),
     background: getEditorPrefs().canvasBg === 'dots',
   };
-  const { snapshots } = useWorkflowDocumentState();
+  const { snapshots, meta: documentMeta } = useWorkflowDocumentState();
+  // 页签标题：工作流名；有未保存修改时前缀 ●（与头部「未保存」角标同一判定源 dirtySinceSave）
+  useDocumentTitle(workflowInfo?.workflowName || t('editor.newWorkflow'), {
+    unsaved: documentMeta.dirtySinceSave === true,
+  });
 
   // 全局 CSS 变量副作用（连线/端口读取 --g-workflow-*-color）
   useEffect(() => {
@@ -557,7 +562,7 @@ export const Editor = () => {
   if (loading) {
     return (
       <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
       >
         <div style={{ fontSize: '18px', color: '#666' }}>{t('editor.loadingWorkflow')}</div>
       </div>
@@ -569,7 +574,7 @@ export const Editor = () => {
   const effectiveCode = workflowCode === DRAFT_CODE ? storeCode || undefined : workflowCode;
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100%', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', height: '100%', width: '100%', overflow: 'hidden' }}>
       {/* 画布工作台（专家模式主位）——对话在 /chat 页，这里不再内嵌 AI 悬浮窗 */}
       <div
         className="gaia-editor-page"
@@ -1272,11 +1277,12 @@ export const TemplateEditor = () => {
   }, [templateCode]);
 
   const editorProps = useEditorProps(templateData, nodeRegistries);
+  useDocumentTitle(templateInfo?.templateName || t('editor.template'));
 
   if (loading) {
     return (
       <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
       >
         <div style={{ fontSize: '18px', color: '#666' }}>{t('editor.loadingTemplate')}</div>
       </div>
@@ -1286,10 +1292,10 @@ export const TemplateEditor = () => {
   return (
     <FreeLayoutEditorProvider {...editorProps}>
       <EditorCanvasBridge sync={false} />
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <TemplateEditorHeader
           templateInfo={templateInfo}
-          onBack={() => leaveEditorWithDirtyGuard(navigate, '/admin/templates')}
+          onBack={() => leaveEditorWithDirtyGuard(navigate, '/manage/templates')}
         />
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
           <div className="demo-container" style={{ width: '100%', height: '100%' }}>

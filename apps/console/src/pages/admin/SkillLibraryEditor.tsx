@@ -30,15 +30,15 @@ interface SkillVersion {
   createdAt: string;
 }
 
-const ACCENT = '#4d53e8';
+const ACCENT = 'var(--g-accent)';
 const kindTag = (k: string) => {
   const map: Record<string, [string, string]> = {
-    domain: ['领域手册', '#fdf3e0'],
-    node: ['节点技能', '#f0f0ff'],
-    pattern: ['编排模式', '#f3e8ff'],
-    general: ['通用', '#f0f0f0'],
+    domain: ['领域手册', 'var(--g-accent-soft)'],
+    node: ['节点技能', 'var(--g-accent-soft)'],
+    pattern: ['编排模式', 'var(--g-accent-soft)'],
+    general: ['通用', 'var(--g-accent-soft)'],
   };
-  return map[k] || ['通用', '#f0f0f0'];
+  return map[k] || ['通用', 'var(--g-accent-soft)'];
 };
 
 // ===== API =====
@@ -233,9 +233,9 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
         </div>
         <div
           style={{
-            background: 'var(--card, #fff)',
+            background: 'var(--g-bg)',
             borderRadius: 10,
-            border: '1px solid var(--line, #e0e0ee)',
+            border: '1px solid var(--g-line)',
             overflow: 'auto',
           }}
         >
@@ -249,8 +249,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                       textAlign: 'left',
                       padding: '8px 14px',
                       fontSize: 12,
-                      color: '#888',
-                      borderBottom: '1px solid #e0e0ee',
+                      color: 'var(--g-text-muted)',
+                      borderBottom: '1px solid var(--g-line)',
                     }}
                   >
                     {h}
@@ -261,7 +261,10 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={7} style={{ padding: 20, textAlign: 'center', color: '#888' }}>
+                  <td
+                    colSpan={7}
+                    style={{ padding: 20, textAlign: 'center', color: 'var(--g-text-muted)' }}
+                  >
                     加载中…
                   </td>
                 </tr>
@@ -295,7 +298,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                         style={{
                           position: 'absolute',
                           inset: 0,
-                          background: s.enabled ? ACCENT : '#ccc',
+                          background: s.enabled ? ACCENT : 'var(--g-text-faint)',
                           borderRadius: 10,
                           transition: '.2s',
                         }}
@@ -307,7 +310,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                           height: 16,
                           left: s.enabled ? 18 : 2,
                           top: 2,
-                          background: '#fff',
+                          background: 'var(--g-accent-fg)',
                           borderRadius: '50%',
                           transition: '.2s',
                         }}
@@ -318,7 +321,9 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                     <div style={{ fontWeight: 600, fontFamily: 'monospace', fontSize: 12.5 }}>
                       {s.name}
                     </div>
-                    <div style={{ fontSize: 12, color: '#888, marginTop: 2' }}>{s.description}</div>
+                    <div style={{ fontSize: 12, color: 'var(--g-text-muted)', marginTop: 2 }}>
+                      {s.description}
+                    </div>
                   </td>
                   <td style={{ padding: '8px 14px', fontSize: 12 }}>{s.fileCount}</td>
                   <td style={{ padding: '8px 14px' }}>
@@ -336,7 +341,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                   <td style={{ padding: '8px 14px', fontSize: 12 }}>
                     {s.source === 'seed' ? '内置' : '自定义'}
                   </td>
-                  <td style={{ padding: '8px 14px', fontSize: 12, color: '#888' }}>
+                  <td style={{ padding: '8px 14px', fontSize: 12, color: 'var(--g-text-muted)' }}>
                     {s.updatedAt?.substring(0, 16)}
                   </td>
                   <td style={{ padding: '8px 14px', display: 'flex', gap: 4 }}>
@@ -386,7 +391,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
       style={{
         display: 'flex',
         height: 'calc(100vh - 120px)',
-        background: '#1e1e2e',
+        background: 'var(--g-bg)',
+        border: '1px solid var(--g-line)',
         borderRadius: 10,
         overflow: 'hidden',
       }}
@@ -395,7 +401,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
       <div
         style={{
           width: 220,
-          background: '#252536',
+          background: 'var(--g-bg-sunken)',
+          borderRight: '1px solid var(--g-line)',
           flexShrink: 0,
           display: 'flex',
           flexDirection: 'column',
@@ -406,7 +413,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
             padding: '10px 12px',
             fontSize: 11,
             fontWeight: 700,
-            color: '#666',
+            color: 'var(--g-text-muted)',
             textTransform: 'uppercase',
             letterSpacing: 1,
             display: 'flex',
@@ -418,7 +425,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
             style={{
               background: 'none',
               border: 'none',
-              color: '#666',
+              color: 'var(--g-text-muted)',
               cursor: 'pointer',
               fontSize: 14,
             }}
@@ -436,7 +443,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
           <div
             style={{
               padding: '0 10px 10px',
-              borderBottom: '1px solid #33334a',
+              borderBottom: '1px solid var(--g-line)',
               display: 'flex',
               flexDirection: 'column',
               gap: 6,
@@ -447,10 +454,10 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
               onChange={(e) => setNewSkillName(e.target.value)}
               placeholder="技能名称（字母开头，如 order-handbook）*"
               style={{
-                background: '#1e1e2e',
-                border: '1px solid #33334a',
+                background: 'var(--g-bg-raised)',
+                border: '1px solid var(--g-line)',
                 borderRadius: 4,
-                color: '#eee',
+                color: 'var(--g-text)',
                 fontSize: 12.5,
                 padding: '5px 8px',
                 outline: 'none',
@@ -461,10 +468,10 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
               onChange={(e) => setEditMeta((m) => ({ ...m, description: e.target.value }))}
               placeholder="一句话描述（可选）"
               style={{
-                background: '#1e1e2e',
-                border: '1px solid #33334a',
+                background: 'var(--g-bg-raised)',
+                border: '1px solid var(--g-line)',
                 borderRadius: 4,
-                color: '#eee',
+                color: 'var(--g-text)',
                 fontSize: 12.5,
                 padding: '5px 8px',
                 outline: 'none',
@@ -504,7 +511,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
         <div
           style={{
             padding: 10,
-            borderTop: '1px solid #33334a',
+            borderTop: '1px solid var(--g-line)',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
@@ -526,8 +533,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
         <div
           style={{
             display: 'flex',
-            background: '#252536',
-            borderBottom: '1px solid #33334a',
+            background: 'var(--g-bg-sunken)',
+            borderBottom: '1px solid var(--g-line)',
             overflowX: 'auto',
           }}
         >
@@ -543,10 +550,10 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                 fontSize: 12.5,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                background: activeFile === p ? '#1e1e2e' : 'transparent',
-                color: activeFile === p ? '#fff' : '#666',
-                borderRight: '1px solid #33334a',
-                borderTop: activeFile === p ? '2px solid #7c7cf0' : '2px solid transparent',
+                background: activeFile === p ? 'var(--g-bg)' : 'transparent',
+                color: activeFile === p ? 'var(--g-text)' : 'var(--g-text-muted)',
+                borderRight: '1px solid var(--g-line)',
+                borderTop: activeFile === p ? '2px solid var(--g-accent)' : '2px solid transparent',
               }}
             >
               {p.split('/').pop()}
@@ -556,7 +563,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                     width: 6,
                     height: 6,
                     borderRadius: '50%',
-                    background: '#7c7cf0',
+                    background: 'var(--g-accent)',
                     display: 'inline-block',
                   }}
                 />
@@ -577,8 +584,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
         <textarea
           style={{
             flex: 1,
-            background: '#1e1e2e',
-            color: '#ccc',
+            background: 'var(--g-bg)',
+            color: 'var(--g-text-body)',
             border: 'none',
             outline: 'none',
             fontFamily: "'SF Mono','Fira Code',monospace",
@@ -596,8 +603,9 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
             display: 'flex',
             justifyContent: 'space-between',
             padding: '3px 14px',
-            background: '#4d53e8',
-            color: '#fff',
+            background: 'var(--g-bg-sunken)',
+            borderTop: '1px solid var(--g-line)',
+            color: 'var(--g-text-muted)',
             fontSize: 11,
           }}
         >
@@ -612,7 +620,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(0,0,0,.5)',
+            background: 'var(--g-overlay)',
             zIndex: 200,
             display: 'flex',
             alignItems: 'center',
@@ -622,7 +630,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
         >
           <div
             style={{
-              background: '#fff',
+              background: 'var(--g-bg-raised)',
               borderRadius: 12,
               width: 640,
               maxHeight: '80vh',
@@ -641,7 +649,7 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                     alignItems: 'center',
                     gap: 10,
                     padding: '6px 0',
-                    borderBottom: '1px solid #f0f0f0',
+                    borderBottom: '1px solid var(--g-line-soft)',
                     fontSize: 13,
                   }}
                 >
@@ -655,8 +663,8 @@ export const SkillLibraryEditor: React.FC<{ onDirtyChange?: (dirty: boolean) => 
                   >
                     v{v.version}
                   </span>
-                  <span style={{ color: '#666' }}>{v.changedBy}</span>
-                  <span style={{ color: '#999', fontSize: 12 }}>
+                  <span style={{ color: 'var(--g-text-sub)' }}>{v.changedBy}</span>
+                  <span style={{ color: 'var(--g-text-muted)', fontSize: 12 }}>
                     {v.createdAt?.substring(0, 16)}
                   </span>
                   <Button
@@ -719,8 +727,8 @@ const FileTreeItem: React.FC<{
       cursor: 'pointer',
       fontSize: 13,
       borderRadius: 4,
-      background: active ? '#37374d' : 'transparent',
-      color: active ? '#fff' : '#ccc',
+      background: active ? 'var(--g-bg-hover)' : 'transparent',
+      color: active ? 'var(--g-text)' : 'var(--g-text-sub)',
     }}
   >
     <span style={{ width: 16, textAlign: 'center' }}>📝</span>
@@ -732,7 +740,7 @@ const FileTreeItem: React.FC<{
           width: 6,
           height: 6,
           borderRadius: '50%',
-          background: '#7c7cf0',
+          background: 'var(--g-accent)',
         }}
       />
     )}
@@ -754,7 +762,7 @@ const FileFolder: React.FC<{
         style={{
           padding: '4px 8px',
           fontSize: 12,
-          color: '#666',
+          color: 'var(--g-text-muted)',
           cursor: 'pointer',
           display: 'flex',
           alignItems: 'center',
@@ -797,11 +805,11 @@ const VsButton: React.FC<{ onClick: () => void; primary?: boolean; children: Rea
     style={{
       padding: '5px 10px',
       borderRadius: 4,
-      border: '1px solid #33334a',
+      border: '1px solid var(--g-line)',
       cursor: 'pointer',
       fontSize: 12,
-      background: primary ? '#4d53e8' : '#2a2a3e',
-      color: primary ? '#fff' : '#ccc',
+      background: primary ? 'var(--g-accent)' : 'var(--g-bg-raised)',
+      color: primary ? 'var(--g-accent-fg)' : 'var(--g-text-body)',
       textAlign: 'center',
     }}
   >

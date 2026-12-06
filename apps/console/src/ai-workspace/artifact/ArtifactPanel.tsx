@@ -27,6 +27,7 @@ import { workflowApi, type GaiaWorkflow } from '../../services/workflow-api';
 import { t } from '../../i18n';
 import { useWorkflowDocumentState, workflowDocumentStore } from '../../document';
 import { IconPanelRight } from '../../components/app-shell/icons';
+import { TOPBAR_HEIGHT } from '../../components/app-shell/AppShell';
 import { CHAT } from '../../chat/theme';
 import type { AgentArtifactDto } from '../../agent/types';
 import { pushCanvasDraftToSession } from '../../agent/canvas-draft-sync';
@@ -248,18 +249,22 @@ export const ArtifactPanel: React.FC<{ onCollapse?: () => void }> = ({ onCollaps
         display: 'flex',
         flexDirection: 'column',
         background: 'var(--g-bg-raised)',
-        borderLeft: `1px solid ${CHAT.line}`,
       }}
     >
-      {/* 头部：标题 + 收起（校验提示 / DSL 查看复制下载已按需求移除） */}
+      {/* 头部：标题 + 收起（校验提示 / DSL 查看复制下载已按需求移除）。
+          高度与外壳顶栏同值，底线和中区顶栏的底线对齐；左侧分界线由外壳画 */}
       <div
         style={{
-          padding: '12px 14px 10px',
+          height: TOPBAR_HEIGHT,
+          boxSizing: 'border-box',
+          display: 'flex',
+          alignItems: 'center',
+          padding: '0 12px 0 14px',
           borderBottom: `1px solid ${CHAT.lineSoft}`,
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0 }}>
           <span style={{ fontSize: 13, fontWeight: 600, color: CHAT.text, flexShrink: 0 }}>
             {t('workspace.artifact')}
           </span>

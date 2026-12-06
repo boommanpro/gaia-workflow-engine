@@ -225,7 +225,11 @@ export const ModelPicker: React.FC = () => {
           fontSize: 12.5,
           whiteSpace: 'nowrap',
           transition: 'background .14s',
+          // 输入框工具栏变窄时模型名省略，不顶到右侧的发送按钮上
+          minWidth: 0,
+          flexShrink: 1,
         }}
+        title={typeof label === 'string' ? label : undefined}
         onMouseEnter={(e) => {
           e.currentTarget.style.background = CHAT.hover;
         }}
@@ -233,8 +237,8 @@ export const ModelPicker: React.FC = () => {
           e.currentTarget.style.background = 'transparent';
         }}
       >
-        {label}
-        <IconChevronDown size="small" />
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+        <IconChevronDown size="small" style={{ flexShrink: 0 }} />
       </button>
     </Dropdown>
   );

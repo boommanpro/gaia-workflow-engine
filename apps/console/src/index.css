@@ -173,3 +173,266 @@ body {
   height: 100%;
   width: 100%;
 }
+
+/* ------------------------------------------------------------------
+ * 键盘焦点环：所有可交互元素统一一套可见焦点（仅键盘聚焦时出现）。
+ * :where 零特异性——组件库自带的焦点样式照常覆盖它。
+ * ------------------------------------------------------------------ */
+:root {
+  --g-focus: var(--g-link);
+}
+:where(a, button, [role='button'], [role='tab'], [role='option'], [tabindex='0']):focus-visible {
+  outline: 2px solid var(--g-focus);
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------
+ * 应用外壳（components/app-shell）与侧栏列表的交互态。
+ * hover / 选中 / 聚焦一律走 CSS：键盘聚焦与鼠标悬停表现一致，
+ * 不再靠 onMouseEnter 改内联样式（那样键盘用户看不到任何反馈）。
+ * ------------------------------------------------------------------ */
+.g-icon-btn {
+  width: 28px;
+  height: 32px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--g-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.12s, color 0.12s;
+}
+.g-icon-btn:hover {
+  background: var(--g-bg-hover);
+  color: var(--g-text-sub);
+}
+
+/* 侧栏导航行（链接或按钮同款） */
+.g-rail-item {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 400;
+  font-family: inherit;
+  color: var(--g-text);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  outline-offset: -2px;
+  transition: background 0.14s;
+}
+.g-rail-item:hover,
+.g-rail-item[aria-current='page'] {
+  background: var(--g-bg-hover);
+}
+.g-rail-item[aria-current='page'] {
+  box-shadow: inset 0 0 0 1px var(--g-line);
+}
+.g-rail-item > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 项目 / 未分组的手风琴行 */
+.g-group-row {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  margin-bottom: 1px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--g-text);
+  cursor: pointer;
+  outline-offset: -2px;
+  transition: background 0.12s;
+}
+.g-group-row:hover,
+.g-group-row[aria-expanded='true'] {
+  background: var(--g-bg-hover);
+}
+.g-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.g-group-row:hover .g-group-actions,
+.g-group-row:focus-within .g-group-actions {
+  opacity: 1;
+}
+
+/* 行内小图标按钮（改名 / 删除 / 更多 / 新建） */
+.g-row-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--g-text-muted);
+  cursor: pointer;
+}
+.g-row-btn:hover {
+  background: var(--g-bg-raised);
+  color: var(--g-text-sub);
+}
+.g-row-btn.is-danger:hover {
+  color: var(--g-danger);
+}
+
+/* 会话行：整行是一个真实链接；改名 / 删除平时不占位，悬停或键盘聚焦到本行才盖在时间上 */
+.g-session-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 2px;
+  border-radius: 9px;
+  color: var(--g-text);
+  transition: background 0.12s;
+}
+.g-session-row:hover,
+.g-session-row.is-current {
+  background: var(--g-bg-hover);
+}
+.g-session-row.is-current {
+  box-shadow: inset 0 0 0 1px var(--g-line);
+}
+.g-session-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+.g-session-actions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+}
+.g-session-row:hover .g-session-actions,
+.g-session-row:focus-within .g-session-actions {
+  display: flex;
+}
+.g-session-row:hover .g-session-when,
+.g-session-row:focus-within .g-session-when {
+  display: none;
+}
+.g-session-row:hover .g-session-link,
+.g-session-row:focus-within .g-session-link {
+  padding-right: 56px;
+}
+
+/* 弹出菜单项 */
+.g-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: none;
+  background: transparent;
+  color: var(--g-text-body);
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  outline-offset: -2px;
+}
+.g-menu-item:hover,
+.g-menu-item:focus-visible {
+  background: var(--g-bg-hover);
+}
+.g-menu-item.is-danger {
+  color: var(--g-danger);
+}
+
+/* 面板分隔线：可拖拽，也可聚焦后用方向键调整 */
+.g-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  z-index: 30;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  background: transparent;
+  transition: background 0.12s;
+}
+.g-resize-handle:hover,
+.g-resize-handle:focus-visible {
+  background: var(--g-accent-border);
+  outline: none;
+}
+
+/* 顶栏插槽没有内容时不占 flex 间距 */
+.g-shell-slot:empty {
+  display: none;
+}
+
+/* 朴素按钮（崩溃页 / 404 等不依赖组件库的兜底页用） */
+.g-plain-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--g-line);
+  background: var(--g-bg-raised);
+  color: var(--g-text);
+  font-size: 13px;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.g-plain-btn:hover {
+  background: var(--g-bg-hover);
+}
+.g-plain-btn.is-primary {
+  border-color: var(--g-accent);
+  background: var(--g-accent);
+  color: var(--g-accent-fg);
+}
+.g-plain-btn.is-primary:hover {
+  background: var(--g-accent-hover);
+}
+
+/* 输入框工具栏：自身变窄时先收起右侧快捷键提示，不与左侧的模型选择挤叠 */
+.g-composer-bar {
+  container-type: inline-size;
+}
+@container (max-width: 560px) {
+  .g-composer-hint {
+    display: none;
+  }
+}
