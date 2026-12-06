@@ -1,20 +1,44 @@
 <!DOCTYPE html>
-<html lang="en" data-bundler="rspack" style="height: 100%; margin: 0; padding: 0;">
+<html lang="zh-CN" data-bundler="rspack" style="height: 100%; margin: 0; padding: 0;">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Gaia - Visual AI Workflow Editor. Build AI workflows visually on an infinite canvas." />
-  <!-- 2026-12-05 favicon 透明底版：ico/svg 均无底色（svg 行星随系统主题反转）；apple-touch 指向瓷贴 png（iOS 给透明图标垫黑底） -->
-  <link rel="shortcut icon" href="/gaia-workflow-engine/favicon.ico?v=20261205" />
+  <meta name="description" content="Gaia：用对话搭建可视化 AI 工作流，并发布为可调用的 API。" />
+  <meta name="color-scheme" content="light dark" />
+  <!-- 运行时由 chat/theme.tsx 的 applyThemeMode 跟随主题改写 -->
+  <meta name="theme-color" content="#ffffff" />
+  <!-- 2026-12-05 favicon 透明底版：ico/svg 均无底色（svg 行星随系统主题反转）；apple-touch 指向瓷贴 png（iOS 给透明图标垫黑底）。
+       ico 带 sizes，支持 SVG 图标的浏览器才会选后面那条 SVG -->
+  <link rel="icon" href="/gaia-workflow-engine/favicon.ico?v=20261205" sizes="32x32" />
   <link rel="icon" type="image/svg+xml" href="/gaia-workflow-engine/logo-mark.svg?v=20261205" />
   <link rel="apple-touch-icon" href="/gaia-workflow-engine/apple-touch-icon.png?v=20261205" />
-  <title>Gaia — AI Workflow Editor</title>
+  <!-- 各页面挂载后由 hooks/use-document-title 改写为「页面名 · Gaia」 -->
+  <title>Gaia — AI 工作流编辑器</title>
+  <script>
+    // 首帧前定主题：JS 包加载期间不闪白。键名与取值规则同 src/chat/theme.tsx 的 getThemeMode
+    (function () {
+      try {
+        var mode = localStorage.getItem('gaia.themeMode');
+        if (mode !== 'dark' && mode !== 'light') {
+          mode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', mode);
+      } catch (e) {
+        /* 读不到存储就保持默认浅色 */
+      }
+    })();
+  </script>
   <style>
     html, body {
       height: 100%;
       margin: 0;
       padding: 0;
+    }
+    html {
+      background: #ffffff;
+    }
+    html[data-theme='dark'] {
+      background: #171717;
     }
     #root {
       position: relative;
@@ -22,7 +46,7 @@
       width: 100%;
     }
   </style>
-<link rel="icon" href="/gaia-workflow-engine/favicon.ico"><script defer src="/gaia-workflow-engine/static/js/lib-react.1bc97c03.js"></script><script defer src="/gaia-workflow-engine/static/js/lib-router.29614a3d.js"></script><script defer src="/gaia-workflow-engine/static/js/3265.6b4a6562.js"></script><script defer src="/gaia-workflow-engine/static/js/9832.775c424e.js"></script><script defer src="/gaia-workflow-engine/static/js/6063.065691e3.js"></script><script defer src="/gaia-workflow-engine/static/js/6734.fbfc821c.js"></script><script defer src="/gaia-workflow-engine/static/js/4664.ec70aba9.js"></script><script defer src="/gaia-workflow-engine/static/js/3485.0b8ea892.js"></script><script defer src="/gaia-workflow-engine/static/js/4684.cba1a705.js"></script><script defer src="/gaia-workflow-engine/static/js/163.2249f30f.js"></script><script defer src="/gaia-workflow-engine/static/js/3894.1fb71d80.js"></script><script defer src="/gaia-workflow-engine/static/js/index.62eecbf9.js"></script><link href="/gaia-workflow-engine/static/css/3894.51a3d90e.css" rel="stylesheet"><link href="/gaia-workflow-engine/static/css/index.e68c2379.css" rel="stylesheet"></head>
+<script defer src="/gaia-workflow-engine/static/js/lib-react.1bc97c03.js"></script><script defer src="/gaia-workflow-engine/static/js/lib-router.31a2274b.js"></script><script defer src="/gaia-workflow-engine/static/js/3265.6b4a6562.js"></script><script defer src="/gaia-workflow-engine/static/js/9832.775c424e.js"></script><script defer src="/gaia-workflow-engine/static/js/6063.065691e3.js"></script><script defer src="/gaia-workflow-engine/static/js/6734.fbfc821c.js"></script><script defer src="/gaia-workflow-engine/static/js/4664.ec70aba9.js"></script><script defer src="/gaia-workflow-engine/static/js/3485.0b8ea892.js"></script><script defer src="/gaia-workflow-engine/static/js/4684.cba1a705.js"></script><script defer src="/gaia-workflow-engine/static/js/163.2249f30f.js"></script><script defer src="/gaia-workflow-engine/static/js/3894.1fb71d80.js"></script><script defer src="/gaia-workflow-engine/static/js/index.32b28e3e.js"></script><link href="/gaia-workflow-engine/static/css/3894.51a3d90e.css" rel="stylesheet"><link href="/gaia-workflow-engine/static/css/index.05e44b42.css" rel="stylesheet"></head>
 <body>
 <div id="root"></div>
 </body>
