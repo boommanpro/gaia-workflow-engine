@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 64 456 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="15.4 64 464 128">
   <defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#3e3af7"/><stop offset="100%" stop-color="#16c4fd"/></linearGradient></defs>
   <g transform="translate(0 28) scale(0.78)">
     <path d="M189.7 157.1 A 98 58 -24 1 1 218.5 116.5" fill="none" stroke="url(#rg)" stroke-width="15"/>
