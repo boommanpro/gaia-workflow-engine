@@ -1,0 +1,107 @@
+{
+  "templateCode": "meeting-notes-structurer",
+  "templateName": "会议纪要结构化",
+  "templateDesc": "粘贴会议记录，LLM 抽取决议、待办与负责人，输出结构化文字结果。",
+  "category": "办公",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "meeting_text": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是项目管理助手，输出严格按格式的结构化结果。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请从会议记录中抽取：一、决议清单；二、待办事项（含负责人与期限）；三、遗留问题。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 package cn.boommanpro.gaia.workflow.app.controller.system;
 
 import cn.boommanpro.gaia.workflow.app.agent.session.SessionWorkflowStore;
+import cn.boommanpro.gaia.workflow.app.service.BuiltinTemplateCatalog;
 import cn.boommanpro.gaia.workflow.app.service.WorkflowFieldSuggestionService;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.GaiaWorkflow;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.GaiaWorkflowTemplate;
@@ -31,22 +32,26 @@ public class GaiaWorkflowController {
 
     private final WorkflowFieldSuggestionService fieldSuggestionService;
 
+    private final BuiltinTemplateCatalog builtinTemplateCatalog;
+
     @Autowired
     public GaiaWorkflowController(GaiaWorkflowService workflowService,
                                   @Qualifier("gaiaWorkflowTemplateAppService") GaiaWorkflowTemplateService templateService,
                                   GaiaWorkflowVersionService versionService,
-                                  WorkflowFieldSuggestionService fieldSuggestionService) {
+                                  WorkflowFieldSuggestionService fieldSuggestionService,
+                                  BuiltinTemplateCatalog builtinTemplateCatalog) {
         this.workflowService = workflowService;
         this.templateService = templateService;
         this.versionService = versionService;
         this.fieldSuggestionService = fieldSuggestionService;
+        this.builtinTemplateCatalog = builtinTemplateCatalog;
     }
 
-    /** 兼容三参单测构造（未涉及 AI 建议端点） */
+    /** 兼容三参单测构造（未涉及 AI 建议端点与内置模板目录） */
     GaiaWorkflowController(GaiaWorkflowService workflowService,
                            GaiaWorkflowTemplateService templateService,
                            GaiaWorkflowVersionService versionService) {
-        this(workflowService, templateService, versionService, null);
+        this(workflowService, templateService, versionService, null, null);
     }
 
     /**
@@ -190,7 +195,20 @@ public class GaiaWorkflowController {
         String versionDesc;
         String workflowData;
 
-        if (workflow.getTemplateCode() != null) {
+        if (workflow.getTemplateCode() != null && workflow.getTemplateCode().startsWith("builtin:")) {
+            // 内置模板（2026-12-12 模板中心提案）：classpath 资源目录，不入库；
+            // 约定 templateCode = "builtin:<templateCode>"，创建链路复用本端点不另起平行通道
+            BuiltinTemplateCatalog.BuiltinTemplate builtin = builtinTemplateCatalog == null ? null
+                : builtinTemplateCatalog.getByCode(
+                    workflow.getTemplateCode().substring("builtin:".length()));
+            if (builtin != null) {
+                versionDesc = "基于内置模板 [" + builtin.getTemplateName() + "] 创建的初始版本";
+                workflowData = builtin.getTemplateData().toString();
+            } else {
+                versionDesc = "初始版本";
+                workflowData = DEFAULT_WORKFLOW_DATA;
+            }
+        } else if (workflow.getTemplateCode() != null) {
             // 根据模板编码查找模板
             GaiaWorkflowTemplate template = templateService.getOne(
                 new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<GaiaWorkflowTemplate>()

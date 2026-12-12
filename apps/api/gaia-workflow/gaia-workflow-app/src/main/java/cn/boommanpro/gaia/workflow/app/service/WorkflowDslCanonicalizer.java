@@ -557,6 +557,16 @@ public final class WorkflowDslCanonicalizer {
      * end 没引用上游、llm 没指定模型等。放行但随回执提示模型。</p>
      */
     public static List<String> businessFieldIssues(JSONObject doc) {
+        return businessFieldIssues(doc, false);
+    }
+
+    /**
+     * 模板路径变体（2026-12-12 模板中心提案）：allowIncompleteLlmCredentials=true 时豁免
+     * 「LLM 模型凭证缺失」这一条 fatal——模板是编辑起点，凭证属 NC-05 白名单的
+     * 「未选择凭证」不完整状态（配置发生在使用模板时）；其余 fatal（占位地址、空 prompt、
+     * json 模式缺声明等）不豁免，校验强度不降低。落版/试跑/发布路径不受影响，行为不变。
+     */
+    public static List<String> businessFieldIssues(JSONObject doc, boolean allowIncompleteLlmCredentials) {
         List<String> fatalIssues = new ArrayList<>();
         if (doc == null) {
             return fatalIssues;
@@ -572,7 +582,7 @@ public final class WorkflowDslCanonicalizer {
                 nodeList.add(n);
             }
         }
-        checkNodeSemantics(nodeList, fatalIssues, new ArrayList<>());
+        checkNodeSemantics(nodeList, fatalIssues, new ArrayList<>(), allowIncompleteLlmCredentials);
         JSONArray edges = doc.getJSONArray("edges");
         List<JSONObject> edgeList = new ArrayList<>();
         if (edges != null) {
@@ -588,6 +598,11 @@ public final class WorkflowDslCanonicalizer {
     }
 
     private static void checkNodeSemantics(List<JSONObject> nodes, List<String> fatalIssues, List<String> warnings) {
+        checkNodeSemantics(nodes, fatalIssues, warnings, false);
+    }
+
+    private static void checkNodeSemantics(List<JSONObject> nodes, List<String> fatalIssues,
+                                           List<String> warnings, boolean allowIncompleteLlmCredentials) {
         for (JSONObject n : nodes) {
             String type = n.getStr("type");
             String id = n.getStr("id");
@@ -610,12 +625,16 @@ public final class WorkflowDslCanonicalizer {
                     // x-gaia-form-inputs.required 同口径）：apiKey 空运行必然 401（10-25 C06 实证），
                     // apiHost/modelName 空 LlmNode 直接抛缺配置——此前 modelName 只给 warning、apiHost 不查，
                     // 空值要到试跑才暴露。一次点名全部缺项，回执带精确修复指引。
+                    // 模板路径（allowIncompleteLlmCredentials=true）豁免本条，见方法注释。
                     List<String> missingCredentials = new ArrayList<>();
                     for (String key : new String[]{"modelName", "apiHost", "apiKey"}) {
                         String value = constantContentOf(iv, key);
                         if (value == null || value.trim().isEmpty()) {
                             missingCredentials.add(key);
                         }
+                    }
+                    if (allowIncompleteLlmCredentials) {
+                        missingCredentials.clear();
                     }
                     if (!missingCredentials.isEmpty()) {
                         fatalIssues.add("节点 " + id + "（LLM）模型凭证缺失：" + String.join("/", missingCredentials)

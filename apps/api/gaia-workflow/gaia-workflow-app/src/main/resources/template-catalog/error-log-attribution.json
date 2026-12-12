@@ -1,0 +1,107 @@
+{
+  "templateCode": "error-log-attribution",
+  "templateName": "错误日志归因",
+  "templateDesc": "粘贴失败运行的关键报错，LLM 诊断常见原因并给出修复建议。",
+  "category": "开发",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "error_text": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是资深后端工程师，输出简体中文诊断。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请分析以下报错：一、可能原因（按概率排序）；二、定位步骤；三、修复建议。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

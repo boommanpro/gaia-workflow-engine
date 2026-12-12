@@ -1,0 +1,144 @@
+{
+  "templateCode": "weekly-report-generator",
+  "templateName": "每周数据周报",
+  "templateDesc": "代码节点整理本周指标（当前为演示数据，替换为真实来源），LLM 生成周报草稿。",
+  "category": "数据",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "week_label": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "code_0",
+        "type": "code",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Code",
+          "inputsValues": {},
+          "script": {
+            "language": "javascript",
+            "content": "// TODO：把演示指标替换为真实数据来源（HTTP/数据库）\n({ metrics: \"新增用户 1,240；活跃 3,880；转化率 3.2%（演示数据）\" })"
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "metrics": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "metrics"
+            ]
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是数据分析师，输出结构化周报。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请基于以下指标生成本周业务周报：概览、亮点、风险、下周建议。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "code_0"
+      },
+      {
+        "sourceNodeID": "code_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

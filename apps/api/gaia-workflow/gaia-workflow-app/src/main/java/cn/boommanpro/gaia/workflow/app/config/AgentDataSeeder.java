@@ -137,7 +137,8 @@ public class AgentDataSeeder implements ApplicationRunner {
             // 不猜厂商：ThinkingParamPlanner 对 custom 按 modelId 推断思考参数，与手动录入 custom 条目一致
             entry.setVendor("custom");
             entry.setBaseUrl(baseUrl);
-            entry.setApiKey(llm.getApiKey());
+            // 落库加密（安全基线 B-P1）：种子条目来自 env/yml 明文链，入库即密文化
+            entry.setApiKey(cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.encrypt(llm.getApiKey()));
             entry.setModelId(modelId);
             entry.setTemperature(llm.getTemperature());
             entry.setMaxTokens(llm.getMaxTokens() > 0 ? llm.getMaxTokens() : null);

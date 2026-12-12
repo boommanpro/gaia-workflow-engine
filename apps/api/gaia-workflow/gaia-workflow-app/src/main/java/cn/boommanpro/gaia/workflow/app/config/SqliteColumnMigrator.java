@@ -35,6 +35,11 @@ public class SqliteColumnMigrator implements ApplicationRunner {
         REQUIRED_COLUMNS.put("workflow_run", new LinkedHashMap<>() {{
             put("schedule_id", "BIGINT");
         }});
+        // 模板中心（2026-12-12 提案）：分类 + 来源（user/imported；内置模板不入库）
+        REQUIRED_COLUMNS.put("gaia_workflow_template", new LinkedHashMap<>() {{
+            put("category", "VARCHAR(32)");
+            put("source", "VARCHAR(16) DEFAULT 'user'");
+        }});
     }
 
     private final DataSource dataSource;

@@ -76,7 +76,16 @@ public final class WorkflowDslValidator {
     }
 
     /** 校验一段 schema 文本；无法解析时返回单条 INVALID_JSON */
+    /** 模板路径变体（2026-12-12 提案）：豁免「LLM 凭证缺失」fatal，其余强度不变。 */
+    public static List<Issue> validateForTemplate(String schemaJson) {
+        return validate(schemaJson, true);
+    }
+
     public static List<Issue> validate(String schemaJson) {
+        return validate(schemaJson, false);
+    }
+
+    public static List<Issue> validate(String schemaJson, boolean allowIncompleteLlmCredentials) {
         if (schemaJson == null || schemaJson.trim().isEmpty()) {
             return List.of(new Issue("error", "EMPTY_NODES", null, "schema 为空"));
         }
@@ -90,11 +99,15 @@ public final class WorkflowDslValidator {
         if (doc == null) {
             return List.of(new Issue("error", "INVALID_JSON", null, "schema 不是合法的 JSON 对象"));
         }
-        return validate(doc);
+        return validate(doc, allowIncompleteLlmCredentials);
     }
 
     /** 校验已解析的文档（nodes/edges） */
     public static List<Issue> validate(JSONObject doc) {
+        return validate(doc, false);
+    }
+
+    public static List<Issue> validate(JSONObject doc, boolean allowIncompleteLlmCredentials) {
         List<Issue> issues = new ArrayList<>();
         if (doc == null) {
             issues.add(new Issue("error", "INVALID_JSON", null, "文档为空"));
@@ -277,7 +290,7 @@ public final class WorkflowDslValidator {
         }
 
         // ---------- S3b + 端口：委托 canonicalizer（与 agent 修复回执共用文案） ----------
-        for (String fatal : WorkflowDslCanonicalizer.businessFieldIssues(doc)) {
+        for (String fatal : WorkflowDslCanonicalizer.businessFieldIssues(doc, allowIncompleteLlmCredentials)) {
             issues.add(new Issue("error", "SEMANTIC", extractNodeId(fatal), fatal));
         }
 

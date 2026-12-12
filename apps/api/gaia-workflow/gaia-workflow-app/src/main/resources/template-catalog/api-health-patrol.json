@@ -1,0 +1,149 @@
+{
+  "templateCode": "api-health-patrol",
+  "templateName": "API 健康巡检",
+  "templateDesc": "请求服务端点并判定可达性（示例端点 GitHub zen API，替换为你的服务健康端点）。可配合定时任务周期巡检。",
+  "category": "开发",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "health_url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "http_0",
+        "type": "http",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "HTTP",
+          "api": {
+            "method": "GET",
+            "url": "https://api.github.com/zen"
+          },
+          "headersValues": {},
+          "paramsValues": {},
+          "body": {
+            "bodyType": "none",
+            "json": ""
+          },
+          "timeout": {
+            "timeout": 10000,
+            "retryTimes": 1
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object"
+              },
+              "statusCode": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "code_0",
+        "type": "code",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Code",
+          "inputsValues": {},
+          "script": {
+            "language": "javascript",
+            "content": "// 演示逻辑：自包含判定。接入上游 HTTP 输出后，把 body 换成对 http_0.body 的引用。\nconst body = '';\nconst ok = String(body).trim().length > 0;\n({ result: ok ? '服务可达' : '服务异常：响应为空' })"
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "code_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "http_0"
+      },
+      {
+        "sourceNodeID": "http_0",
+        "targetNodeID": "code_0"
+      },
+      {
+        "sourceNodeID": "code_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

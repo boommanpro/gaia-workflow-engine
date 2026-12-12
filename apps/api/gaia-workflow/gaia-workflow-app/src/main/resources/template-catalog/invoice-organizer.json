@@ -1,0 +1,144 @@
+{
+  "templateCode": "invoice-organizer",
+  "templateName": "发票整理助手",
+  "templateDesc": "粘贴发票文本，LLM 结构化金额与抬头，代码节点汇总为台账行（演示逻辑，接入上游引用后可用）。",
+  "category": "办公",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "invoice_text": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是财务助手，只输出 JSON。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请从发票文本抽取：开票方、金额（数字）、开票日期、税号，输出 JSON。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "code_0",
+        "type": "code",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Code",
+          "inputsValues": {},
+          "script": {
+            "language": "javascript",
+            "content": "// 演示逻辑：自包含示例。接入上游 LLM 输出后，把 text 换成对 llm_0.result 的引用。\nconst text = '{\"开票方\":\"示例公司\",\"金额\":120.00}';\n({ result: text.slice(0, 500) })"
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result"
+            ]
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "code_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "code_0"
+      },
+      {
+        "sourceNodeID": "code_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

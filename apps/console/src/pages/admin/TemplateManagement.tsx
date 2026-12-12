@@ -185,12 +185,38 @@ export const TemplateManagement = () => {
   createHandlerRef.current = openCreateModal;
   const createLabel = t('admin.createTemplate');
   useEffect(() => {
-    setHeaderAction({ label: createLabel, onClick: () => createHandlerRef.current() });
+    setHeaderAction({
+      label: createLabel,
+      onClick: () => createHandlerRef.current(),
+    });
     return () => setHeaderAction(null);
   }, [setHeaderAction, createLabel]);
 
   return (
     <div style={{ color: 'var(--g-text)' }}>
+      {/* 模板中心入口（2026-12-12 提案）：管理职责留在此页，浏览/使用/分享在模板中心 */}
+      <div
+        style={{
+          marginBottom: 12,
+          fontSize: 12.5,
+          color: 'var(--g-text-muted)',
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => navigate('/templates')}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            padding: 0,
+            color: 'var(--g-link)',
+            fontSize: 12.5,
+            cursor: 'pointer',
+          }}
+        >
+          {t('admin.goTemplateCenter')} →
+        </button>
+      </div>
       {/* ---------- Table card ---------- */}
       <div style={tableCardStyle}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
@@ -252,10 +278,22 @@ export const TemplateManagement = () => {
                   >
                     {tpl.templateCode}
                   </td>
-                  <td style={{ ...tdStyle, color: 'var(--g-text-sub)', maxWidth: 180 }}>
+                  <td
+                    style={{
+                      ...tdStyle,
+                      color: 'var(--g-text-sub)',
+                      maxWidth: 180,
+                    }}
+                  >
                     {tpl.templateDesc || '—'}
                   </td>
-                  <td style={{ ...tdStyle, color: 'var(--g-text-sub)', whiteSpace: 'nowrap' }}>
+                  <td
+                    style={{
+                      ...tdStyle,
+                      color: 'var(--g-text-sub)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {formatDateTime(tpl.createdAt)}
                   </td>
                   <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
@@ -339,7 +377,13 @@ export const TemplateManagement = () => {
             </div>
 
             {formError && (
-              <div style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--g-danger)' }}>
+              <div
+                style={{
+                  margin: '0 0 12px',
+                  fontSize: 12.5,
+                  color: 'var(--g-danger)',
+                }}
+              >
                 {formError}
               </div>
             )}
@@ -411,7 +455,10 @@ const actionBtnBase: CSSProperties = {
   marginRight: 4,
 };
 
-const actionBtnBlueStyle: CSSProperties = { ...actionBtnBase, color: 'var(--g-link)' };
+const actionBtnBlueStyle: CSSProperties = {
+  ...actionBtnBase,
+  color: 'var(--g-link)',
+};
 const actionBtnPurpleStyle: CSSProperties = { ...actionBtnBase, color: ACCENT };
 const actionBtnRedStyle: CSSProperties = {
   ...actionBtnBase,

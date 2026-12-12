@@ -4,9 +4,19 @@ CREATE TABLE IF NOT EXISTS gaia_workflow_template (
     template_name VARCHAR(128) NOT NULL,
     template_desc TEXT,
     template_data TEXT,
+    category VARCHAR(32),
+    source VARCHAR(16) DEFAULT 'user',
     created_at TEXT,
     updated_at TEXT,
     is_deleted TINYINT DEFAULT 0
+);
+
+-- 管理面登录（2026-12-12 安全基线提案）：v1 单管理员。密码只存 bcrypt hash。
+CREATE TABLE IF NOT EXISTS gaia_user (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username VARCHAR(64) NOT NULL UNIQUE,
+    password_hash VARCHAR(128) NOT NULL,
+    created_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS gaia_workflow (

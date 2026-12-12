@@ -4,7 +4,8 @@
  * Uses getApiBaseUrl() for dynamic server address configuration
  */
 
-import { getApiBaseUrl } from '../utils/apiConfig';
+import { handleUnauthorized, isUnauthorizedGate } from '../utils/auth-gate';
+import { getApiBaseUrl, getAbsoluteApiUrl } from '../utils/apiConfig';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
@@ -16,6 +17,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     },
   });
   if (!response.ok) {
+    if (await isUnauthorizedGate(response)) {
+      handleUnauthorized();
+    }
     throw new Error(await extractError(response));
   }
   return response.json();
@@ -54,8 +58,42 @@ export interface GaiaWorkflowTemplate {
   templateName: string;
   templateDesc?: string;
   templateData?: string;
+  /** 分类（模板中心筛选用；2026-12-12 模板中心提案） */
+  category?: string;
+  /** 来源：user=用户创建，imported=外部导入（内置模板不入库，走 BuiltinTemplate 列表） */
+  source?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** 内置模板条目（GET /template/builtin，只读资源目录，不含 templateData 全文） */
+export interface BuiltinTemplate {
+  templateCode: string;
+  templateName: string;
+  templateDesc?: string;
+  category?: string;
+  nodeCount?: number;
+  source: 'builtin';
+}
+
+/** 模板导入结果 / 错误（POST /template/import） */
+export interface TemplateImportResult {
+  success?: boolean;
+  templateId?: number;
+  templateCode?: string;
+  error?: 'INVALID_URL' | 'INVALID_JSON' | 'INVALID_DSL' | 'CREDENTIAL_HIT' | 'FETCH_FAILED';
+  detail?: string;
+  findings?: Array<{ nodeId: string; fieldPath: string; kind: string }>;
+}
+
+/** 从工作流另存为模板的结果（POST /template/save-from-workflow） */
+export interface TemplateSaveResult {
+  success?: boolean;
+  templateId?: number;
+  templateCode?: string;
+  /** 剥离的凭证命中处数 */
+  stripped?: number;
+  message?: string;
 }
 
 export interface GaiaWorkflowVersion {
@@ -82,16 +120,22 @@ export interface SubflowOption {
   /** 工作流入参 schema（来自 start 节点 outputs） */
   inputs?: {
     type?: string;
-    properties?: Record<string, {
-      type?: string;
-      title?: string;
-      description?: string;
-      /** start 节点定义的默认值（定时任务未填参数时兜底） */
-      default?: unknown;
-    }>;
+    properties?: Record<
+      string,
+      {
+        type?: string;
+        title?: string;
+        description?: string;
+        /** start 节点定义的默认值（定时任务未填参数时兜底） */
+        default?: unknown;
+      }
+    >;
   };
   /** 工作流出参 schema（来自 end 节点 inputs） */
-  outputs?: { type?: string; properties?: Record<string, { type?: string; title?: string }> };
+  outputs?: {
+    type?: string;
+    properties?: Record<string, { type?: string; title?: string }>;
+  };
 }
 
 /** 版本差异响应（GET /workflow-version/diff/{id}）：diff 数组是 id/边键列表，标题看 nodeTitles */
@@ -265,28 +309,74 @@ export const workflowApi = {
   /** 子流程（workflow 节点）可选清单：含当前生效版的入参(start.outputs)/出参(end.inputs) schema */
   listSubflowOptions: () => request<SubflowOption[]>('/workflow/subflow-options'),
   createWorkflow: (workflow: GaiaWorkflow) =>
-    request<boolean>('/workflow/create', { method: 'POST', body: JSON.stringify(workflow) }),
+    request<boolean>('/workflow/create', {
+      method: 'POST',
+      body: JSON.stringify(workflow),
+    }),
   /**
    * 新建表单 AI 一键填写：由工作流名称生成编码（英文小驼峰）与描述。
    * AI 只起草，结果填进可编辑表单；编码唯一性仍由 create 校验。
    */
   aiSuggestFields: (workflowName: string) =>
-    request<{ success: boolean; workflowCode?: string; workflowDesc?: string; error?: string }>(
-      '/workflow/ai-suggest-fields',
-      { method: 'POST', body: JSON.stringify({ workflowName }) }
-    ),
+    request<{
+      success: boolean;
+      workflowCode?: string;
+      workflowDesc?: string;
+      error?: string;
+    }>('/workflow/ai-suggest-fields', {
+      method: 'POST',
+      body: JSON.stringify({ workflowName }),
+    }),
   updateWorkflow: (workflow: GaiaWorkflow) =>
-    request<boolean>('/workflow/update', { method: 'PUT', body: JSON.stringify(workflow) }),
+    request<boolean>('/workflow/update', {
+      method: 'PUT',
+      body: JSON.stringify(workflow),
+    }),
   deleteWorkflow: (id: number) => request<boolean>(`/workflow/delete/${id}`, { method: 'DELETE' }),
 
   // Template CRUD
   listTemplates: () => request<GaiaWorkflowTemplate[]>('/template/list'),
   getTemplateById: (id: number) => request<GaiaWorkflowTemplate>(`/template/${id}`),
   createTemplate: (template: GaiaWorkflowTemplate) =>
-    request<boolean>('/template/create', { method: 'POST', body: JSON.stringify(template) }),
+    request<boolean>('/template/create', {
+      method: 'POST',
+      body: JSON.stringify(template),
+    }),
   updateTemplate: (template: GaiaWorkflowTemplate) =>
-    request<boolean>('/template/update', { method: 'PUT', body: JSON.stringify(template) }),
+    request<boolean>('/template/update', {
+      method: 'PUT',
+      body: JSON.stringify(template),
+    }),
   deleteTemplate: (id: number) => request<boolean>(`/template/delete/${id}`, { method: 'DELETE' }),
+
+  // 模板中心（2026-12-12 提案）：内置目录 / 使用模板 / 导入导出 / 另存为模板
+  listBuiltinTemplates: () => request<BuiltinTemplate[]>('/template/builtin'),
+  getBuiltinTemplate: (templateCode: string) =>
+    request<Record<string, unknown>>(`/template/builtin/${encodeURIComponent(templateCode)}`),
+  // 使用模板统一走 createWorkflow：内置模板 templateCode 传 `builtin:<code>`，
+  // 用户模板传模板原编码（GaiaWorkflowController 既有链路，不另起平行端点）
+  importTemplate: (payload: { source: 'json'; json: string } | { source: 'url'; url: string }) =>
+    request<TemplateImportResult>('/template/import', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  saveWorkflowAsTemplate: (payload: {
+    workflowCode: string;
+    templateName?: string;
+    templateDesc?: string;
+    category?: string;
+  }) =>
+    request<TemplateSaveResult>('/template/save-from-workflow', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  /** 导出为下载 URL（keepCredentials=true 需用户显式确认） */
+  exportTemplateUrl: (id: number, keepCredentials = false) =>
+    getAbsoluteApiUrl(`/template/${id}/export${keepCredentials ? '?keepCredentials=true' : ''}`),
+
+  // MCP 服务面（2026-12-12 提案）：已发布工作流 = MCP 工具
+  getMcpInfo: () =>
+    request<{ endpoint: string; authConfigured: boolean }>('/workflow-api/mcp-info'),
 
   // Version CRUD
   listVersions: (workflowCode: string) =>
@@ -296,9 +386,15 @@ export const workflowApi = {
   getVersionDiff: (id: number) =>
     request<WorkflowVersionDiffResponse>(`/workflow-version/diff/${id}`),
   createVersion: (version: GaiaWorkflowVersion) =>
-    request<boolean>('/workflow-version/create', { method: 'POST', body: JSON.stringify(version) }),
+    request<boolean>('/workflow-version/create', {
+      method: 'POST',
+      body: JSON.stringify(version),
+    }),
   updateVersion: (version: GaiaWorkflowVersion) =>
-    request<boolean>('/workflow-version/update', { method: 'PUT', body: JSON.stringify(version) }),
+    request<boolean>('/workflow-version/update', {
+      method: 'PUT',
+      body: JSON.stringify(version),
+    }),
   deleteVersion: (id: number) =>
     request<boolean>(`/workflow-version/delete/${id}`, { method: 'DELETE' }),
   setCurrentVersion: (id: number) =>
@@ -318,9 +414,10 @@ export const workflowApi = {
   ): Promise<WorkflowRunRecord[]> => {
     const qs = new URLSearchParams({ page: String(page), size: String(size) });
     if (workflowCode) qs.set('workflowCode', workflowCode);
-    const res = await request<{ records?: WorkflowRunRecord[]; total?: number }>(
-      `/task/runs?${qs.toString()}`
-    );
+    const res = await request<{
+      records?: WorkflowRunRecord[];
+      total?: number;
+    }>(`/task/runs?${qs.toString()}`);
     return res?.records ?? [];
   },
   getTaskRunDetail: (taskId: string) => request<WorkflowRunDetailResponse>(`/task/runs/${taskId}`),
@@ -367,14 +464,23 @@ export const workflowApi = {
   ) =>
     request<GaiaApiMeta>('/workflow-api/publish', {
       method: 'POST',
-      body: JSON.stringify({ workflowCode, apiName, apiDesc, sessionKey: sessionKey || undefined }),
+      body: JSON.stringify({
+        workflowCode,
+        apiName,
+        apiDesc,
+        sessionKey: sessionKey || undefined,
+      }),
     }),
   /** 下架 API */
   unpublishApi: (workflowCode: string) =>
-    request<{ success: boolean }>(`/workflow-api/unpublish/${workflowCode}`, { method: 'POST' }),
+    request<{ success: boolean }>(`/workflow-api/unpublish/${workflowCode}`, {
+      method: 'POST',
+    }),
   /** 重新生成 API Key（返回明文） */
   regenerateApiKey: (workflowCode: string) =>
-    request<GaiaApiMeta>(`/workflow-api/regenerate-key/${workflowCode}`, { method: 'POST' }),
+    request<GaiaApiMeta>(`/workflow-api/regenerate-key/${workflowCode}`, {
+      method: 'POST',
+    }),
   /** 已发布 API 列表 */
   listApis: () => request<GaiaApiMeta[]>('/workflow-api/list'),
   /** 单个 API 元信息（未发布时返回 { published:false }） */
@@ -388,7 +494,12 @@ export const workflowApi = {
     request<ApiStats>(`/workflow-api/stats/${workflowCode}?days=${days}`),
   /** 调用看板：最近调用明细（支持按 API / 时间窗口 / 状态过滤） */
   getRecentCalls: (
-    params: { workflowCode?: string; days?: number; status?: string; limit?: number } = {}
+    params: {
+      workflowCode?: string;
+      days?: number;
+      status?: string;
+      limit?: number;
+    } = {}
   ) => {
     const q = new URLSearchParams();
     if (params.workflowCode) q.set('workflowCode', params.workflowCode);
@@ -430,14 +541,19 @@ export const workflowApi = {
     }),
   /** cron 预览：校验表达式并返回未来 N 次触发时间（权威计算在后端） */
   previewCron: (cron: string, timezone?: string, count = 5) => {
-    const qs = new URLSearchParams({ cron, timezone: timezone ?? 'Asia/Shanghai', count: String(count) });
+    const qs = new URLSearchParams({
+      cron,
+      timezone: timezone ?? 'Asia/Shanghai',
+      count: String(count),
+    });
     return request<CronPreview>(`/schedule/preview?${qs.toString()}`);
   },
   /** 单个定时任务的运行历史（workflow_run 按 schedule_id 过滤） */
   listScheduleRuns: async (id: number, page = 1, size = 20): Promise<WorkflowRunRecord[]> => {
-    const res = await request<{ records?: WorkflowRunRecord[]; total?: number }>(
-      `/schedule/${id}/runs?page=${page}&size=${size}`
-    );
+    const res = await request<{
+      records?: WorkflowRunRecord[];
+      total?: number;
+    }>(`/schedule/${id}/runs?page=${page}&size=${size}`);
     return res?.records ?? [];
   },
 

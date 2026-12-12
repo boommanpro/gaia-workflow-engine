@@ -1,0 +1,155 @@
+{
+  "templateCode": "fx-morning-brief",
+  "templateName": "汇率晨报",
+  "templateDesc": "获取汇率数据（示例用 open.er-api.com 免费接口），LLM 生成简报。可配合定时任务在每个工作日早上运行。",
+  "category": "生活",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "base": {
+                "type": "string"
+              },
+              "symbols": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "http_0",
+        "type": "http",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "HTTP",
+          "api": {
+            "method": "GET",
+            "url": "https://open.er-api.com/v6/latest/USD"
+          },
+          "headersValues": {},
+          "paramsValues": {},
+          "body": {
+            "bodyType": "none",
+            "json": ""
+          },
+          "timeout": {
+            "timeout": 10000,
+            "retryTimes": 1
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object"
+              },
+              "statusCode": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是财经简报编辑，输出简洁中文。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请基于以下汇率数据生成 100 字以内的晨报，突出显著波动。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "http_0"
+      },
+      {
+        "sourceNodeID": "http_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

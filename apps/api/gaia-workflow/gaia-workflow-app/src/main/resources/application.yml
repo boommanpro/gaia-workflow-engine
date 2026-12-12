@@ -33,6 +33,15 @@ agent:
   # 部署到服务器对外暴露时配置 GAIA_API_KEY 环境变量启用
   security:
     api-keys: ${GAIA_API_KEY:}
+
+gaia:
+  auth:
+    # 管理面登录（2026-12-12 安全基线提案，裁决 R2）：默认关闭=本地/桌面零感知；
+    # 部署显式开启（GAIA_AUTH_ENABLED=true）+ 首启注入 GAIA_ADMIN_USER / GAIA_ADMIN_PASSWORD
+    enabled: ${GAIA_AUTH_ENABLED:false}
+  cors:
+    # 默认仅同源；需要跨源页面调用时显式列白名单（逗号分隔），如 https://gaia.example.com
+    allowed-origins: ${GAIA_CORS_ALLOWED_ORIGINS:}
   llm:
     # 平台默认模型（会话 Agent 与 llm 节点凭据兜底）：火山方舟 Coding Plan（字节 coding plan，
     # 套餐内 deepseek-v4-pro）。三个口径差异（2026-11-05 实测）：

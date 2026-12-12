@@ -66,6 +66,23 @@ const IconSchedule: React.FC<{ size?: number }> = ({ size = 16 }) => (
   </svg>
 );
 
+/** 模板中心：网格卡片 */
+const IconTemplates: React.FC<{ size?: number }> = ({ size = 16 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <rect x="3" y="3" width="18" height="18" rx="3" />
+    <path d="M3 9h18M9 21V9" />
+  </svg>
+);
+
 export const AppRail: React.FC = () => {
   useLanguage();
   const navigate = useNavigate();
@@ -115,6 +132,10 @@ export const AppRail: React.FC = () => {
         <NavLink to="/automations" className="g-rail-item">
           <IconSchedule />
           <span>{t('admin.automations')}</span>
+        </NavLink>
+        <NavLink to="/templates" className="g-rail-item">
+          <IconTemplates />
+          <span>{t('admin.templateCenter')}</span>
         </NavLink>
       </nav>
 

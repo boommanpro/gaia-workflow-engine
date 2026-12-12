@@ -76,6 +76,13 @@ export const WorkflowManagement = () => {
   // 「API 文档」行内弹窗：选中的工作流；null 表示关闭
   const [apiDocsWorkflow, setApiDocsWorkflow] = useState<GaiaWorkflow | null>(null);
 
+  // 另存为模板（2026-12-12 模板中心提案）：当前生效版本 → 凭证剥离 → 用户模板
+  const [saveTplTarget, setSaveTplTarget] = useState<GaiaWorkflow | null>(null);
+  const [saveTplName, setSaveTplName] = useState('');
+  const [saveTplCategory, setSaveTplCategory] = useState('');
+  const [saveTplError, setSaveTplError] = useState<string | null>(null);
+  const [saveTplSubmitting, setSaveTplSubmitting] = useState(false);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -257,7 +264,10 @@ export const WorkflowManagement = () => {
   createHandlerRef.current = openCreateModal;
   const createLabel = t('admin.createWorkflow');
   useEffect(() => {
-    setHeaderAction({ label: createLabel, onClick: () => createHandlerRef.current() });
+    setHeaderAction({
+      label: createLabel,
+      onClick: () => createHandlerRef.current(),
+    });
     return () => setHeaderAction(null);
   }, [setHeaderAction, createLabel]);
 
@@ -266,6 +276,16 @@ export const WorkflowManagement = () => {
     <Dropdown.Menu>
       <Dropdown.Item onClick={() => openEditModal(wf)}>{t('admin.editMeta')}</Dropdown.Item>
       <Dropdown.Item onClick={() => handleOpenApiDocs(wf)}>{t('admin.apiDocs')}</Dropdown.Item>
+      <Dropdown.Item
+        onClick={() => {
+          setSaveTplTarget(wf);
+          setSaveTplName(`${wf.workflowName} 模板`);
+          setSaveTplCategory('');
+          setSaveTplError(null);
+        }}
+      >
+        {t('admin.saveAsTemplate')}
+      </Dropdown.Item>
       <Dropdown.Divider />
       <Dropdown.Item type="danger" onClick={() => handleDelete(wf)}>
         {t('Delete')}
@@ -336,7 +356,13 @@ export const WorkflowManagement = () => {
                   >
                     {wf.workflowCode}
                   </td>
-                  <td style={{ ...tdStyle, color: 'var(--g-text-sub)', whiteSpace: 'nowrap' }}>
+                  <td
+                    style={{
+                      ...tdStyle,
+                      color: 'var(--g-text-sub)',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {formatDateTime(wf.createdAt)}
                   </td>
                   <td style={{ ...tdStyle, whiteSpace: 'nowrap' }}>
@@ -395,9 +421,16 @@ export const WorkflowManagement = () => {
             </h2>
 
             <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
                 <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
-                  {t('admin.modal.workflowName')} <span style={{ color: 'var(--g-danger)' }}>*</span>
+                  {t('admin.modal.workflowName')}{' '}
+                  <span style={{ color: 'var(--g-danger)' }}>*</span>
                 </label>
                 {!editingWorkflow && (
                   <button
@@ -419,7 +452,17 @@ export const WorkflowManagement = () => {
                       cursor: aiFilling ? 'wait' : 'pointer',
                     }}
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
                       <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
                       <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" />
                     </svg>
@@ -465,7 +508,9 @@ export const WorkflowManagement = () => {
               <select
                 value={workflowForm.folderId == null ? '' : String(workflowForm.folderId)}
                 onChange={(e) =>
-                  upd({ folderId: e.target.value === '' ? null : Number(e.target.value) })
+                  upd({
+                    folderId: e.target.value === '' ? null : Number(e.target.value),
+                  })
                 }
                 style={inputStyle}
               >
@@ -508,7 +553,13 @@ export const WorkflowManagement = () => {
             )}
 
             {formError && (
-              <div style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--g-danger)' }}>
+              <div
+                style={{
+                  margin: '0 0 12px',
+                  fontSize: 12.5,
+                  color: 'var(--g-danger)',
+                }}
+              >
                 {formError}
               </div>
             )}
@@ -538,6 +589,119 @@ export const WorkflowManagement = () => {
         workflowName={apiDocsWorkflow?.workflowName}
         onClose={() => setApiDocsWorkflow(null)}
       />
+
+      {/* ---------- 另存为模板弹窗 ---------- */}
+      {saveTplTarget && (
+        <div
+          style={modalOverlayStyle}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saveTplSubmitting) setSaveTplTarget(null);
+          }}
+        >
+          <div style={modalCardStyle}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '16px 20px 0',
+                fontSize: 15,
+                fontWeight: 600,
+              }}
+            >
+              {t('admin.saveAsTemplate')}
+            </div>
+            <div style={{ padding: '14px 20px 6px' }}>
+              <div style={{ marginBottom: 14 }}>
+                <label style={fieldLabelStyle}>{t('admin.modal.workflowName')}</label>
+                <input
+                  style={inputStyle}
+                  value={saveTplName}
+                  onChange={(e) => setSaveTplName(e.target.value)}
+                />
+              </div>
+              <div style={{ marginBottom: 14 }}>
+                <label style={fieldLabelStyle}>{t('templateCenter.categoryLabel')}</label>
+                <input
+                  style={inputStyle}
+                  value={saveTplCategory}
+                  onChange={(e) => setSaveTplCategory(e.target.value)}
+                  placeholder={t('templateCenter.categoryPlaceholder')}
+                />
+              </div>
+              <div
+                style={{
+                  background: 'var(--g-warn-soft)',
+                  color: 'var(--g-warn)',
+                  borderRadius: 10,
+                  padding: '9px 12px',
+                  fontSize: 12.5,
+                  lineHeight: 1.6,
+                  marginBottom: 10,
+                }}
+              >
+                {t('admin.saveAsTemplateWarn')}
+              </div>
+              {saveTplError && (
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: 'var(--g-danger)',
+                    marginBottom: 10,
+                  }}
+                >
+                  {saveTplError}
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button onClick={() => setSaveTplTarget(null)} style={cancelBtnStyle}>
+                  {t('Cancel')}
+                </button>
+                <button
+                  onClick={async () => {
+                    if (!saveTplName.trim()) {
+                      setSaveTplError(t('templateCenter.nameCodeRequired'));
+                      return;
+                    }
+                    setSaveTplSubmitting(true);
+                    setSaveTplError(null);
+                    try {
+                      const result = await workflowApi.saveWorkflowAsTemplate({
+                        workflowCode: saveTplTarget.workflowCode,
+                        templateName: saveTplName.trim(),
+                        category: saveTplCategory.trim(),
+                      });
+                      Toast.success(
+                        `${t('admin.saveAsTemplateSuccess')}${
+                          result.stripped
+                            ? ` (${t('admin.saveAsTemplateStripped').replace(
+                                '{{n}}',
+                                String(result.stripped)
+                              )})`
+                            : ''
+                        }`
+                      );
+                      setSaveTplTarget(null);
+                    } catch (err) {
+                      setSaveTplError((err as Error).message);
+                    } finally {
+                      setSaveTplSubmitting(false);
+                    }
+                  }}
+                  disabled={saveTplSubmitting}
+                  style={{
+                    ...submitBtnStyle,
+                    opacity: saveTplSubmitting ? 0.6 : 1,
+                    cursor: saveTplSubmitting ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {saveTplSubmitting ? t('Submitting') : t('Submit')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

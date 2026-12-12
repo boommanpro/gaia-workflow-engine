@@ -1,0 +1,152 @@
+{
+  "templateCode": "daily-competitor-brief",
+  "templateName": "每日竞品快报",
+  "templateDesc": "抓取内容源（示例为 Hacker News 首页 RSS，替换为你的竞品内容源），LLM 汇总成一份快报。运行前配置 LLM 凭证。",
+  "category": "办公",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "keywords": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "http_0",
+        "type": "http",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "HTTP",
+          "api": {
+            "method": "GET",
+            "url": "https://hnrss.org/frontpage"
+          },
+          "headersValues": {},
+          "paramsValues": {},
+          "body": {
+            "bodyType": "none",
+            "json": ""
+          },
+          "timeout": {
+            "timeout": 10000,
+            "retryTimes": 1
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object"
+              },
+              "statusCode": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是一名行业分析师，输出简明中文快报。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请基于以下抓取内容整理快报，按「要点/动态/建议」三段输出。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "http_0"
+      },
+      {
+        "sourceNodeID": "http_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

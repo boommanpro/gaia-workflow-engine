@@ -39,6 +39,18 @@ public class GaiaWorkflowTemplate {
     private String templateData;
 
     /**
+     * 分类（2026-12-12 模板中心提案：模板中心筛选用）
+     */
+    @TableField("category")
+    private String category;
+
+    /**
+     * 来源（user=用户创建，imported=外部导入；内置模板不入库，见 BuiltinTemplateCatalog）
+     */
+    @TableField("source")
+    private String source;
+
+    /**
      * 创建时间
      */
     @TableField(value = "created_at", fill = FieldFill.INSERT)

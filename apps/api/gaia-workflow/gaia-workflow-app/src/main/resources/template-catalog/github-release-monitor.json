@@ -1,0 +1,152 @@
+{
+  "templateCode": "github-release-monitor",
+  "templateName": "GitHub Release 监控",
+  "templateDesc": "调用 GitHub API 检查仓库最新 Release（示例仓库 facebook/react，替换为你的目标仓库），LLM 生成中文更新摘要。可配合定时任务每日运行。",
+  "category": "开发",
+  "templateData": {
+    "nodes": [
+      {
+        "id": "start_0",
+        "type": "start",
+        "meta": {
+          "position": {
+            "x": 180,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "Start",
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "repo": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "http_0",
+        "type": "http",
+        "meta": {
+          "position": {
+            "x": 460,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "HTTP",
+          "api": {
+            "method": "GET",
+            "url": "https://api.github.com/repos/facebook/react/releases/latest"
+          },
+          "headersValues": {},
+          "paramsValues": {},
+          "body": {
+            "bodyType": "none",
+            "json": ""
+          },
+          "timeout": {
+            "timeout": 10000,
+            "retryTimes": 1
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "body": {
+                "type": "string"
+              },
+              "headers": {
+                "type": "object"
+              },
+              "statusCode": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "llm_0",
+        "type": "llm",
+        "meta": {
+          "position": {
+            "x": 740,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "LLM",
+          "outputMode": "text",
+          "inputsValues": {
+            "temperature": {
+              "type": "constant",
+              "content": 0.7
+            },
+            "systemPrompt": {
+              "type": "template",
+              "content": "你是发布说明翻译官，输出简体中文。"
+            },
+            "prompt": {
+              "type": "template",
+              "content": "请把以下 Release 内容整理为中文更新摘要，列出主要变更。"
+            }
+          },
+          "outputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "end_0",
+        "type": "end",
+        "meta": {
+          "position": {
+            "x": 1020,
+            "y": 200
+          }
+        },
+        "data": {
+          "title": "End",
+          "inputsValues": {
+            "result": {
+              "type": "ref",
+              "content": [
+                "llm_0",
+                "result"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "sourceNodeID": "start_0",
+        "targetNodeID": "http_0"
+      },
+      {
+        "sourceNodeID": "http_0",
+        "targetNodeID": "llm_0"
+      },
+      {
+        "sourceNodeID": "llm_0",
+        "targetNodeID": "end_0"
+      }
+    ]
+  }
+}

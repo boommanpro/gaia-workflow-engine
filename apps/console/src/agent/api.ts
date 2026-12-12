@@ -2,8 +2,8 @@
  * Agent 后端 API 封装
  */
 import { getApiBaseUrl } from '../utils/apiConfig';
-import { isReplayActive, replayRequest } from './replay/replay-driver';
 import type { AgentSession, AgentMessage, WorkFolder } from './types';
+import { isReplayActive, replayRequest } from './replay/replay-driver';
 
 /** MCP 服务器运行态（/agent/mcp-server/list 数据项） */
 export interface McpServerItem {
@@ -54,6 +54,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     },
   });
   if (!response.ok) {
+    const { handleUnauthorized, isUnauthorizedGate } = await import('../utils/auth-gate');
+    if (await isUnauthorizedGate(response)) {
+      handleUnauthorized();
+    }
     throw new Error(`API Error: ${response.status} ${response.statusText}`);
   }
   return response.json();
@@ -136,94 +140,132 @@ export const agentApi = {
       { method: 'POST', body: JSON.stringify({ answer }) }
     ),
   /** 当前服务端画布草稿（会话切换时恢复产物渲染） */
-  getSessionDocument: (sessionKey: string) =>
-    request<any>(`/agent/session/${sessionKey}/document`),
+  getSessionDocument: (sessionKey: string) => request<any>(`/agent/session/${sessionKey}/document`),
   /** 会话产物列表（workflow / plan / test_report / release） */
   getArtifacts: (sessionKey: string) =>
     request<import('./types').AgentArtifactDto[]>(`/agent/session/${sessionKey}/artifacts`),
   /** 手动压缩会话历史（前半段摘要为一条 user 前情摘要，被压缩消息退出模型上下文） */
   compactSession: (sessionKey: string) =>
-    request<{ compacted: boolean; message?: string; removed?: number; kept?: number; tokenPercentage?: number; estimatedTokens?: number; limit?: number }>(
-      `/agent/session/${encodeURIComponent(sessionKey)}/compact`,
-      { method: 'POST' },
-    ),
+    request<{
+      compacted: boolean;
+      message?: string;
+      removed?: number;
+      kept?: number;
+      tokenPercentage?: number;
+      estimatedTokens?: number;
+      limit?: number;
+    }>(`/agent/session/${encodeURIComponent(sessionKey)}/compact`, { method: 'POST' }),
   /** 版本历史条目 AI 摘要（右上角版本记录用；失败前端退回规则摘要） */
   snapshotSummaries: (sessionKey: string, snapshots: unknown[]) =>
     request<{ success: boolean; summaries?: Record<string, string>; error?: string }>(
       `/agent/session/${encodeURIComponent(sessionKey)}/snapshot-summaries`,
-      { method: 'POST', body: JSON.stringify({ snapshots }) },
+      { method: 'POST', body: JSON.stringify({ snapshots }) }
     ),
 
   // ===== 模型配置（owb 式多模型）=====
-  listModels: () => request<{ items: any[]; activeModelId: number | null; globalThinking: string; compactionThreshold?: number; engineMode?: string }>(
-    '/agent/models'),
+  listModels: () =>
+    request<{
+      items: any[];
+      activeModelId: number | null;
+      globalThinking: string;
+      compactionThreshold?: number;
+      engineMode?: string;
+    }>('/agent/models'),
   saveModel: (entry: Record<string, unknown>) =>
-    request<{ success: boolean; id?: number; error?: string }>('/agent/models',
-      { method: 'POST', body: JSON.stringify(entry) }),
+    request<{ success: boolean; id?: number; error?: string }>('/agent/models', {
+      method: 'POST',
+      body: JSON.stringify(entry),
+    }),
   deleteModel: (id: number) =>
     request<{ success: boolean; error?: string }>(`/agent/models/${id}`, { method: 'DELETE' }),
   setActiveModel: (id: number | null) =>
-    request<{ success: boolean; activeModelId: number | null }>('/agent/models/active',
-      { method: 'POST', body: JSON.stringify({ id }) }),
+    request<{ success: boolean; activeModelId: number | null }>('/agent/models/active', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }),
   thinkingLevels: (modelId?: number) =>
     request<{ levels: { level: string; supported: boolean; note: string }[] }>(
-      `/agent/models/thinking-levels${modelId ? `?modelId=${modelId}` : ''}`),
+      `/agent/models/thinking-levels${modelId ? `?modelId=${modelId}` : ''}`
+    ),
   setGlobalThinking: (level: string) =>
-    request<{ success: boolean; globalThinking: string }>('/agent/models/thinking',
-      { method: 'POST', body: JSON.stringify({ level }) }),
+    request<{ success: boolean; globalThinking: string }>('/agent/models/thinking', {
+      method: 'POST',
+      body: JSON.stringify({ level }),
+    }),
   setCompactionThreshold: (percent: number) =>
-    request<{ success: boolean; compactionThreshold: number; error?: string }>('/agent/models/compaction-threshold',
-      { method: 'POST', body: JSON.stringify({ percent }) }),
+    request<{ success: boolean; compactionThreshold: number; error?: string }>(
+      '/agent/models/compaction-threshold',
+      { method: 'POST', body: JSON.stringify({ percent }) }
+    ),
   testModel: (body: { id?: number; baseUrl?: string; apiKey?: string; modelId?: string }) =>
-    request<{ success: boolean; latencyMs?: number; error?: string }>('/agent/models/test',
-      { method: 'POST', body: JSON.stringify(body) }),
+    request<{ success: boolean; latencyMs?: number; error?: string }>('/agent/models/test', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   modelHealth: () =>
-    request<{ items: { model: string; total: number; errors: number; successRate: number; avgLatencyMs: number; healthy: boolean }[] }>(
-      '/agent/models/health'),
+    request<{
+      items: {
+        model: string;
+        total: number;
+        errors: number;
+        successRate: number;
+        avgLatencyMs: number;
+        healthy: boolean;
+      }[];
+    }>('/agent/models/health'),
   /** llm 节点凭证预填值（平台默认模型，与 AI get(knowledge) 的 platformDefaultModel 同源；apiKey 明文） */
   getLlmNodeDefault: () =>
     request<{ success: boolean; modelName?: string; apiHost?: string; apiKey?: string }>(
-      '/agent/models/node-default'),
+      '/agent/models/node-default'
+    ),
   getSessionModel: (sessionKey: string) =>
     request<{ modelId: number | null; activeModelId: number | null; model?: any }>(
-      `/agent/session/${sessionKey}/model`),
+      `/agent/session/${sessionKey}/model`
+    ),
   setSessionModel: (sessionKey: string, modelId: number | null) =>
-    request<{ success: boolean; modelId: number | null }>(
-      `/agent/session/${sessionKey}/model`, { method: 'POST', body: JSON.stringify({ modelId }) }),
+    request<{ success: boolean; modelId: number | null }>(`/agent/session/${sessionKey}/model`, {
+      method: 'POST',
+      body: JSON.stringify({ modelId }),
+    }),
 
   /** 保存为版本（用户动作）：把当前会话草稿落为工作流版本（AI 无落版工具） */
   saveDraftAsVersion: (
     sessionKey: string,
-    opts?: { workflowCode?: string; name?: string; versionDesc?: string; baseRevision?: number },
+    opts?: { workflowCode?: string; name?: string; versionDesc?: string; baseRevision?: number }
   ) =>
-    request<{ success: boolean; message?: string; workflowCode?: string; versionNumber?: string; revision?: number; nodeCount?: number; error?: string }>(
-      `/agent/session/${sessionKey}/save`,
-      { method: 'POST', body: JSON.stringify(opts ?? {}) },
-    ),
+    request<{
+      success: boolean;
+      message?: string;
+      workflowCode?: string;
+      versionNumber?: string;
+      revision?: number;
+      nodeCount?: number;
+      error?: string;
+    }>(`/agent/session/${sessionKey}/save`, { method: 'POST', body: JSON.stringify(opts ?? {}) }),
 
   /** 版本说明建议：AI 把草稿与生效版本的 diff 概括成一句话（保存弹窗预填，用户可改） */
   suggestVersionDesc: (sessionKey: string, workflowCode?: string) =>
     request<{ success: boolean; desc?: string; source?: 'ai' | 'diff'; error?: string }>(
       `/agent/session/${sessionKey}/version-desc-suggestion`,
-      { method: 'POST', body: JSON.stringify({ workflowCode }) },
+      { method: 'POST', body: JSON.stringify({ workflowCode }) }
     ),
 
   /** 基于工作流当前落版初始化会话草稿（「基于工作流迭代」入口） */
   seedDraft: (sessionKey: string, workflowCode: string) =>
     request<{ success: boolean; versionNumber?: string; nodeCount?: number; error?: string }>(
       `/agent/session/${sessionKey}/seed-draft`,
-      { method: 'POST', body: JSON.stringify({ workflowCode }) },
+      { method: 'POST', body: JSON.stringify({ workflowCode }) }
     ),
 
   /** 前端画布草稿回推：以本地画布为准更新服务端会话草稿（回滚后/提问前/保存前对齐） */
-  pushDraft: (
-    sessionKey: string,
-    body: { dsl: unknown; workflowCode?: string; source?: string },
-  ) =>
-    request<{ success: boolean; nodeCount?: number; boundCode?: string | null; baseRevision?: number | null; error?: string }>(
-      `/agent/session/${sessionKey}/push-draft`,
-      { method: 'POST', body: JSON.stringify(body) },
-    ),
+  pushDraft: (sessionKey: string, body: { dsl: unknown; workflowCode?: string; source?: string }) =>
+    request<{
+      success: boolean;
+      nodeCount?: number;
+      boundCode?: string | null;
+      baseRevision?: number | null;
+      error?: string;
+    }>(`/agent/session/${sessionKey}/push-draft`, { method: 'POST', body: JSON.stringify(body) }),
 
   // 调试信息持久化
   saveDebugData: (sessionKey: string, debugData: string) =>
@@ -291,7 +333,9 @@ export const agentApi = {
   /** LLM 调用账本（generation 级：prompt/输出摘要、usage、耗时、结局；limit 上限 1000） */
   getRunLlmCalls: (sessionKey: string, runId?: string, limit = 200) =>
     request<any[]>(
-      `/agent/metrics/sessions/${sessionKey}/llm-calls?limit=${limit}${runId ? `&runId=${encodeURIComponent(runId)}` : ''}`
+      `/agent/metrics/sessions/${sessionKey}/llm-calls?limit=${limit}${
+        runId ? `&runId=${encodeURIComponent(runId)}` : ''
+      }`
     ),
   /** 会话上下文容量（对话页「上下文容量」卡）：最近一次调用的真实规模 + 分类占比 + 缓存命中 + 压缩真线 */
   getContextStats: (sessionKey: string) =>
@@ -348,8 +392,7 @@ export const agentApi = {
   // Agent 配置
   listConfigs: (configType?: string) =>
     request<any[]>(`/agent/config/list${configType ? `?configType=${configType}` : ''}`),
-  getConfig: (configKey: string) =>
-    request<any>(`/agent/config/${encodeURIComponent(configKey)}`),
+  getConfig: (configKey: string) => request<any>(`/agent/config/${encodeURIComponent(configKey)}`),
   saveConfig: (config: any, applyImmediately = false) =>
     request<any>(`/agent/config/save${applyImmediately ? '?applyImmediately=true' : ''}`, {
       method: 'POST',
@@ -363,34 +406,50 @@ export const agentApi = {
     request<any>('/agent/tool-definition/save', { method: 'POST', body: JSON.stringify(def) }),
   /** 仅切换工具启停（其余字段不动；工具目录行开关与 MCP 工具管理共用） */
   setToolDefinitionEnabled: (toolName: string, enabled: boolean) =>
-    request<{ ok: boolean; error?: string }>(`/agent/tool-definition/${encodeURIComponent(toolName)}/enabled`, {
-      method: 'PUT',
-      body: JSON.stringify({ enabled }),
-    }),
+    request<{ ok: boolean; error?: string }>(
+      `/agent/tool-definition/${encodeURIComponent(toolName)}/enabled`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({ enabled }),
+      }
+    ),
 
   // MCP 服务器（自定义外部工具来源）
-  listMcpServers: () =>
-    request<McpServerItem[]>('/agent/mcp-server/list'),
+  listMcpServers: () => request<McpServerItem[]>('/agent/mcp-server/list'),
   saveMcpServer: (body: McpServerSaveInput) =>
-    request<{ ok: boolean; status?: string; toolCount?: number; error?: string }>('/agent/mcp-server/save', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
+    request<{ ok: boolean; status?: string; toolCount?: number; error?: string }>(
+      '/agent/mcp-server/save',
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    ),
   deleteMcpServer: (serverName: string) =>
-    request<{ ok: boolean }>(`/agent/mcp-server/${encodeURIComponent(serverName)}`, { method: 'DELETE' }),
+    request<{ ok: boolean }>(`/agent/mcp-server/${encodeURIComponent(serverName)}`, {
+      method: 'DELETE',
+    }),
   connectMcpServer: (serverName: string) =>
-    request<{ ok: boolean; status?: string; toolCount?: number; error?: string; lastError?: string }>(
-      `/agent/mcp-server/${encodeURIComponent(serverName)}/connect`, { method: 'POST' }),
+    request<{
+      ok: boolean;
+      status?: string;
+      toolCount?: number;
+      error?: string;
+      lastError?: string;
+    }>(`/agent/mcp-server/${encodeURIComponent(serverName)}/connect`, { method: 'POST' }),
   disconnectMcpServer: (serverName: string) =>
-    request<any>(`/agent/mcp-server/${encodeURIComponent(serverName)}/disconnect`, { method: 'POST' }),
+    request<any>(`/agent/mcp-server/${encodeURIComponent(serverName)}/disconnect`, {
+      method: 'POST',
+    }),
   listMcpServerTools: (serverName: string) =>
     request<McpServerTool[]>(`/agent/mcp-server/${encodeURIComponent(serverName)}/tools`),
   callMcpTool: (serverName: string, body: { tool: string; arguments?: Record<string, unknown> }) =>
     request<{ ok: boolean; payload?: string; error?: string }>(
-      `/agent/mcp-server/${encodeURIComponent(serverName)}/call`, {
+      `/agent/mcp-server/${encodeURIComponent(serverName)}/call`,
+      {
         method: 'POST',
         body: JSON.stringify(body),
-      }),
+      }
+    ),
 
   // 配置导出/导入（用于线上升级迁移）
   exportConfig: async (): Promise<string> => {
