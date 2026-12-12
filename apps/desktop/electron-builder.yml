@@ -20,6 +20,10 @@ extraResources:
     to: frontend
   - from: backend/gaia-workflow-app.jar
     to: backend/gaia-workflow-app.jar
+  # 内嵌 JDK 21（完整 JDK：代码节点编译需 jdk.compiler，纯 JRE 不行）
+  # 由 scripts/fetch-runtime.sh 构建期下载并 SHA256 校验（GAIA_SKIP_RUNTIME=1 复用已有）
+  - from: runtime
+    to: runtime
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/
 mac:

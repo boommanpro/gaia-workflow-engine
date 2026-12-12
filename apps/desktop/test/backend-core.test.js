@@ -14,6 +14,9 @@ const {
   buildApiBase,
   buildJavaArgs,
   shouldOverrideApiBaseUrl,
+  bundledJavaPath,
+  hasCompilerModule,
+  runtimeDirName,
 } = require('../main/backend-core');
 
 describe('parseJavaMajor', () => {
@@ -95,5 +98,29 @@ describe('shouldOverrideApiBaseUrl（preload 注入条件）', () => {
 
   it('用户自定义过远程地址 → 不覆盖', () => {
     expect(shouldOverrideApiBaseUrl('https://gaia.example.com/api', FALLBACK)).toBe(false);
+  });
+});
+
+describe('内嵌 JDK（2026-12-12 桌面运行时提案）', () => {
+  it('bundledJavaPath：mac 带 Contents/Home 层，win/linux 直接 JDK 根', () => {
+    expect(bundledJavaPath('/r/mac-aarch64', 'darwin')).toContain('Contents/Home/bin/java');
+    expect(bundledJavaPath('/r/windows-x64', 'win32')).toBe(require('path').join('/r/windows-x64', 'bin', 'java'));
+    expect(bundledJavaPath('/r/linux-x64', 'linux')).toBe(require('path').join('/r/linux-x64', 'bin', 'java'));
+  });
+
+  it('hasCompilerModule：完整 JDK 含 jdk.compiler；纯 JRE 缺失', () => {
+    expect(hasCompilerModule('java.base@21.0.5\njdk.compiler@21.0.5\njava.se@21.0.5')).toBe(true);
+    expect(hasCompilerModule('java.base@21.0.5\njava.se@21.0.5')).toBe(false);
+    expect(hasCompilerModule('')).toBe(false);
+    expect(hasCompilerModule(null)).toBe(false);
+    expect(hasCompilerModule(undefined)).toBe(false);
+  });
+
+  it('runtimeDirName：与 fetch-runtime.sh 的 <os>-<arch> 约定一致', () => {
+    expect(runtimeDirName('darwin', 'arm64')).toBe('mac-aarch64');
+    expect(runtimeDirName('darwin', 'x64')).toBe('mac-x64');
+    expect(runtimeDirName('win32', 'x64')).toBe('windows-x64');
+    expect(runtimeDirName('linux', 'x64')).toBe('linux-x64');
+    expect(runtimeDirName('linux', 'aarch64')).toBe('linux-aarch64');
   });
 });

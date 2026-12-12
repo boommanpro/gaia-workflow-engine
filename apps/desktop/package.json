@@ -8,7 +8,8 @@
   "scripts": {
     "prepare:frontend": "bash scripts/prepare-frontend.sh",
     "prepare:backend": "bash scripts/prepare-backend.sh",
-    "prepare:assets": "bash scripts/prepare-frontend.sh && bash scripts/prepare-backend.sh",
+    "prepare:runtime": "bash scripts/fetch-runtime.sh",
+    "prepare:assets": "bash scripts/prepare-frontend.sh && bash scripts/prepare-backend.sh && bash scripts/fetch-runtime.sh",
     "start": "electron .",
     "dev": "node scripts/dev.js",
     "build:mac": "pnpm run prepare:assets && electron-builder --mac --arm64 --x64",

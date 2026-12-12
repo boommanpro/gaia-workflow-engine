@@ -22,7 +22,7 @@ const path = require('path');
 
 const { registerAppScheme, createAppProtocol, APP_INDEX_URL } = require('./protocol');
 const { BackendManager } = require('./backend-manager');
-const { DEFAULT_PORT, buildApiBase } = require('./backend-core');
+const { DEFAULT_PORT, buildApiBase, runtimeDirName } = require('./backend-core');
 const { createTray } = require('./tray');
 
 const devServerUrl = process.env.GAIA_DEV_SERVER_URL || '';
@@ -349,6 +349,11 @@ const start = async () => {
     logDir: path.join(app.getPath('userData'), 'logs'),
     statusFile: path.join(app.getPath('userData'), 'backend-status.json'),
     allowFallbackPort: !isDev,
+    // 内嵌 JDK（2026-12-12 提案）：打包后 Resources/runtime/<os>-<arch>；
+    // dev 复用 apps/desktop/runtime（fetch-runtime.sh 产物）
+    runtimeDir: app.isPackaged
+      ? path.join(process.resourcesPath, 'runtime', runtimeDirName(process.platform, process.arch))
+      : path.join(__dirname, '..', 'runtime', runtimeDirName(process.platform, process.arch)),
   });
 
   // prepare 在建窗前完成：其端口决策决定 preload 的 apiBaseUrl 注入参数

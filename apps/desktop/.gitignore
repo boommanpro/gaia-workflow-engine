@@ -5,3 +5,5 @@ backend/
 test-results/
 playwright-report/
 *.log
+# 内嵌 JDK（fetch-runtime.sh 构建期产物，SHA256 见 runtime-manifest.json）
+runtime/

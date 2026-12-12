@@ -26,6 +26,8 @@ const {
   parseJavaMajor,
   buildHealthUrl,
   buildJavaArgs,
+  bundledJavaPath,
+  hasCompilerModule,
 } = require('./backend-core');
 
 /** 单次 HTTP GET，超时/非 200/非 Gaia 健康体均返回 false */
@@ -83,6 +85,18 @@ const runJavaVersion = (javaPath) =>
     }
   });
 
+/** 执行 `java --list-modules`（编译器可用性探测：必须含 jdk.compiler），失败返回空串 */
+const runJavaListModules = (javaPath) =>
+  new Promise((resolve) => {
+    try {
+      execFile(javaPath, ['--list-modules'], { timeout: 5000 }, (err, stdout) => {
+        resolve(err ? '' : stdout || '');
+      });
+    } catch {
+      resolve('');
+    }
+  });
+
 class BackendManager {
   /**
    * @param {object} options
@@ -98,6 +112,9 @@ class BackendManager {
     this.dataDir = options.dataDir;
     this.logDir = options.logDir;
     this.statusFile = options.statusFile;
+    // 内嵌 JDK 根目录（Resources/runtime/<os>-<arch>，见 scripts/fetch-runtime.sh）；
+    // dev 下由 main.js 指到 apps/desktop/runtime
+    this.runtimeDir = options.runtimeDir ?? null;
     this.allowFallbackPort = options.allowFallbackPort ?? true;
     this.healthTimeoutMs = options.healthTimeoutMs ?? 90_000;
     this.child = null; // 仅记录“我们自己 spawn”的进程；复用外部后端时保持 null
@@ -119,16 +136,27 @@ class BackendManager {
   }
 
   /**
-   * 找到 JDK ≥21 的 java 可执行文件。
-   * 顺序：GAIA_JAVA_PATH → JAVA_HOME/bin/java → macOS /usr/libexec/java_home（高版本优先）→ PATH。
+   * 找到 JDK ≥21 且带 jdk.compiler 模块的 java 可执行文件。
+   * 顺序：GAIA_JAVA_PATH → 内嵌 runtime（GAIA_DISABLE_BUNDLED_JAVA=1 可跳过）→
+   * JAVA_HOME/bin/java → macOS /usr/libexec/java_home（高版本优先）→ PATH。
+   *
+   * 每个候选除版本外还做编译器探测（--list-modules 含 jdk.compiler）：
+   * 代码节点由后端进程内 ToolProvider.getSystemJavaCompiler() 编译，纯 JRE
+   * 版本号合格但编译不可用——探测不合格的候选跳过并记录（提案 A3/A4）。
    */
   async findJava() {
     const candidates = [];
     if (process.env.GAIA_JAVA_PATH) {
-      candidates.push(process.env.GAIA_JAVA_PATH);
+      candidates.push({ path: process.env.GAIA_JAVA_PATH, source: 'env' });
+    }
+    if (this.runtimeDir && process.env.GAIA_DISABLE_BUNDLED_JAVA !== '1') {
+      const bundled = bundledJavaPath(this.runtimeDir);
+      if (fs.existsSync(bundled)) {
+        candidates.push({ path: bundled, source: 'bundled' });
+      }
     }
     if (process.env.JAVA_HOME) {
-      candidates.push(path.join(process.env.JAVA_HOME, 'bin', 'java'));
+      candidates.push({ path: path.join(process.env.JAVA_HOME, 'bin', 'java'), source: 'system' });
     }
     if (process.platform === 'darwin') {
       // /usr/libexec/java_home -v N 精确匹配主版本；从高到低试探已安装的 ≥21 版本
@@ -143,22 +171,30 @@ class BackendManager {
           }
         });
         if (home) {
-          candidates.push(path.join(home, 'bin', 'java'));
+          candidates.push({ path: path.join(home, 'bin', 'java'), source: 'system' });
           break; // 只取最高的已安装主版本
         }
       }
     }
-    candidates.push('java');
+    candidates.push({ path: 'java', source: 'system' });
 
     for (const candidate of candidates) {
-      const output = await runJavaVersion(candidate);
+      const output = await runJavaVersion(candidate.path);
       if (!output) {
         continue;
       }
       const major = parseJavaMajor(output);
-      if (major !== null && major >= MIN_JAVA_MAJOR) {
-        return { path: candidate, major, raw: output.trim().split('\n')[0] };
+      if (major === null || major < MIN_JAVA_MAJOR) {
+        continue;
       }
+      // 编译器探测：纯 JRE / 缺 jdk.compiler 的运行时无法运行 Java 代码节点
+      const modules = await runJavaListModules(candidate.path);
+      const compilerVerified = hasCompilerModule(modules);
+      if (!compilerVerified) {
+        console.warn(`[backend] 候选 ${candidate.path}(${candidate.source}) 缺少 jdk.compiler 模块，跳过`);
+        continue;
+      }
+      return { path: candidate.path, major, source: candidate.source, compilerVerified, raw: output.trim().split('\n')[0] };
     }
     return null;
   }
@@ -180,7 +216,7 @@ class BackendManager {
       return result;
     }
 
-    // 2) 找 JDK
+    // 2) 找 JDK（含编译器探测；结果带来源与探测结论供诊断）
     const java = await this.findJava();
     if (!java) {
       const result = { mode: 'no-java', port: null, pid: null };
@@ -232,7 +268,15 @@ class BackendManager {
       return result;
     }
 
-    const result = { mode: 'spawned', port, pid: this.child.pid };
+    const result = {
+      mode: 'spawned',
+      port,
+      pid: this.child.pid,
+      javaPath: java.path,
+      javaSource: java.source,
+      javaMajor: java.major,
+      compilerVerified: java.compilerVerified,
+    };
     this.writeStatus(result);
     return result;
   }
