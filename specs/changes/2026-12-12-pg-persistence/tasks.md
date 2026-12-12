@@ -44,7 +44,7 @@
 - B1/B2：scripts/generate-pg-schema.mjs + 生成 sql/schema-postgresql.sql（27 处 IDENTITY）+ verify.yml --check
 - B3：MigrationColumns 共享清单 + SqliteColumnMigrator（@ConditionalOnProperty sqlite 默认）+ PostgresColumnMigrator（ADD COLUMN IF NOT EXISTS 幂等）
 - B4：application.yml 多文档 on-property=postgresql 条件装配（datasource + schema-locations）+ pom postgresql 驱动(runtime)
-- C1：PostgresSchemaIntegrationTest（Testcontainers postgres:16：派生 schema 真库执行 + 27 表断言 + 迁移器两轮幂等）——本机无 Docker skipped，CI 会跑
+- C1：PostgresSchemaIntegrationTest（Testcontainers postgres:16：派生 schema 真库执行 + 27 表断言 + 迁移器两轮幂等）——GAIA_PG_IT=true 显式 opt-in 门禁（2026-12-12 CI 实证：GH runner docker info 可通但 Testcontainers 策略链探不到 socket，verify 不再依赖 Docker 可用性；验收在已确认环境执行 GAIA_PG_IT=true mvn test -Dtest=PostgresSchemaIntegrationTest）
 - D1：compose.cloud.yaml postgres 服务（profile pg）+ .env.example GAIA_DB_*
 - D2：scripts/migrate-sqlite-to-pg.mjs（sqlite3/psql CLI + jsonb_populate_recordset + 行数对账 + 序列校正；node --check 通过）
 - E1：全量 mvn test 476 绿（SQLite 路径零回归）

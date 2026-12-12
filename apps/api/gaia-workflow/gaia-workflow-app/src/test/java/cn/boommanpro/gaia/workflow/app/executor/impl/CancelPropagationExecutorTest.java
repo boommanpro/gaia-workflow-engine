@@ -86,7 +86,7 @@ class CancelPropagationExecutorTest {
         assertTrue(waitFor(() -> {
             var info = wfRef.get().toChain().getExecuteInfoMap().get("slow1");
             return info != null && info.getStatus() == ChainNodeStatus.RUNNING;
-        }, 5000), "slow1 应进入 RUNNING");
+        }, 15000), "slow1 应进入 RUNNING"); // 15s：CI 慢 runner 时序容差（2026-12-12 实证 5s 偶发超时）
         wfRef.get().requestCancel();
 
         // 等终态
