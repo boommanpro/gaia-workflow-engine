@@ -48,6 +48,8 @@ public class ApiKeyAuthInterceptor implements HandlerInterceptor {
 
     private static final Pattern PATH_PATTERN = Pattern.compile("/api/v1/wf/([^/]+)$");
     private static final Pattern MCP_PATH_PATTERN = Pattern.compile("^/mcp/gaia/[^/]+$");
+    /** 服务面（已发布工作流 = MCP 工具，2026-12-12 提案）：与建流面同用实例级 key 轨 */
+    private static final Pattern MCP_INVOKE_PATTERN = Pattern.compile("^/mcp/invoke$");
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
@@ -56,7 +58,7 @@ public class ApiKeyAuthInterceptor implements HandlerInterceptor {
             return true;
         }
         String uri = request.getRequestURI();
-        if (MCP_PATH_PATTERN.matcher(uri).find()) {
+        if (MCP_PATH_PATTERN.matcher(uri).find() || MCP_INVOKE_PATTERN.matcher(uri).find()) {
             return instanceKeyAuth(request, response);
         }
         Matcher matcher = PATH_PATTERN.matcher(uri);

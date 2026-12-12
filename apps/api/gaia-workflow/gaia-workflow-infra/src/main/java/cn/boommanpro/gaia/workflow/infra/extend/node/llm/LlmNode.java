@@ -331,7 +331,10 @@ public class LlmNode extends BaseNode {
             Object content = valueMap.get("content");
 
             if (RefType.CONSTANT.name().toLowerCase().equals(type)) {
-                return content != null ? content.toString() : null;
+                // 存储态凭证密文（安全基线 B）执行侧解密：enc:v1: 前缀 → 明文；无前缀原样
+                return content != null
+                        ? cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(content.toString())
+                        : null;
             } else if (RefType.REF.name().toLowerCase().equals(type) && content instanceof List) {
                 return resolveRef((List<?>) content, chain);
             }

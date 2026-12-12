@@ -84,6 +84,10 @@ public class AgentConfigController {
     public AgentConfig save(@RequestBody AgentConfig config,
                             @RequestParam(defaultValue = "false") boolean applyImmediately) {
         String now = LocalDateTime.now().toString();
+        // 凭证配置落库加密（安全基线 B-P1）：llm_config / provider_config 的 configData.apiKey 密文化；
+        // 历史归档复制同一对象，密文口径一致
+        config.setConfigData(cn.boommanpro.gaia.workflow.app.service.AgentConfigCredentialCrypto
+                .encryptConfigData(config.getConfigKey(), config.getConfigData()));
         AgentConfig existing = configService.getOne(
             new QueryWrapper<AgentConfig>().eq("config_key", config.getConfigKey()));
         if (existing != null) {
@@ -257,6 +261,9 @@ public class AgentConfigController {
             AgentConfig existing = configService.getOne(
                 new QueryWrapper<AgentConfig>().eq("config_key", configKey));
             AgentConfig config = JSONUtil.toBean(item, AgentConfig.class);
+            // 导入与 /save 同口径：凭证配置落库加密（安全基线 B-P1）
+            config.setConfigData(cn.boommanpro.gaia.workflow.app.service.AgentConfigCredentialCrypto
+                    .encryptConfigData(config.getConfigKey(), config.getConfigData()));
             if (existing != null) {
                 archiveHistory(existing);
                 config.setId(existing.getId());

@@ -127,12 +127,12 @@ public class WorkflowDslApplyService {
                 return result;
             }
 
-            // 上一版数据（diff 基准）
+            // 上一版数据（diff 基准）。存储态为凭证密文（安全基线 B），diff 前先解密对齐明文口径
             String previousData = null;
             if (workflow != null && workflow.getCurrentVersionId() != null) {
                 GaiaWorkflowVersion prev = versionService.getById(workflow.getCurrentVersionId());
                 if (prev != null) {
-                    previousData = prev.getWorkflowData();
+                    previousData = WorkflowCredentialScanner.decryptCredentials(prev.getWorkflowData());
                 }
             }
 
@@ -173,7 +173,9 @@ public class WorkflowDslApplyService {
             version.setVersionDesc(
                 opts.getVersionDesc() != null && !opts.getVersionDesc().isEmpty()
                     ? opts.getVersionDesc() : "AI generated");
-            version.setWorkflowData(workflowData);
+            // 落库加密（安全基线 B，裁决 R1=P2）：凭证字段密文化存储；diff 已在明文上算完。
+            // 加密幂等（enc:v1: 前缀跳过），编辑器回传密文占位时不会双重加密
+            version.setWorkflowData(WorkflowCredentialScanner.encryptCredentials(workflowData));
             // 版本 diff：与上一生效版本的差异（首版 diff 为空集合）
             try {
                 cn.hutool.json.JSONObject diff = diffService.diff(previousData, workflowData);

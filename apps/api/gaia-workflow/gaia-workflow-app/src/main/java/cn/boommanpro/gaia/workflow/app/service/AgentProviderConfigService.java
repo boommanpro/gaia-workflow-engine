@@ -132,7 +132,9 @@ public class AgentProviderConfigService {
             try {
                 JSONObject json = JSONUtil.parseObj(config.getConfigData());
                 llm.setApiHost(json.getStr("apiHost", llm.getApiHost()));
-                llm.setApiKey(json.getStr("apiKey", llm.getApiKey()));
+                // provider_config.apiKey 存储态密文（安全基线 B-P1），读取解密
+                llm.setApiKey(cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(
+                        json.getStr("apiKey", llm.getApiKey())));
                 llm.setModel(json.getStr("model", llm.getModel()));
                 llm.setTemperature(json.getDouble("temperature", llm.getTemperature()));
                 llm.setMaxTokens(json.getInt("maxTokens", llm.getMaxTokens()));

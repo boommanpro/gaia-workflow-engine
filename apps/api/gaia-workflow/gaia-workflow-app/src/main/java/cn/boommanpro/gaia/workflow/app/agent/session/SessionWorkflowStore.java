@@ -55,7 +55,10 @@ public class SessionWorkflowStore {
         }
         try {
             String code = sessionCode(sessionKey);
-            String data = publicDoc.toString();
+            // 存储态凭证密文化（安全基线 B）：与版本落库同一加密器（幂等）；
+            // 密文每次 IV 随机 → 与存量比较恒为「已变更」，草稿镜像会多一次写库，语义无损
+            String data = cn.boommanpro.gaia.workflow.app.service.WorkflowCredentialScanner
+                    .encryptCredentials(publicDoc.toString());
             LocalDateTime now = LocalDateTime.now();
 
             GaiaWorkflow workflow = workflowService.getOne(

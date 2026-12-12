@@ -122,7 +122,8 @@ public class ModelConfigController {
         entry.setDisplayName(displayName.trim());
         entry.setVendor(str(body, "vendor"));
         entry.setBaseUrl(str(body, "baseUrl"));
-        entry.setApiKey(str(body, "apiKey"));
+        // 落库加密（安全基线 B-P1）：掩码原样传回（含 ****）时 str() 返回 null → updateById 跳过，存量密文保留
+        entry.setApiKey(cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.encrypt(str(body, "apiKey")));
         entry.setModelId(modelId.trim());
         entry.setThinkingOverride(str(body, "thinkingOverride"));
         entry.setMaxTokens(body.get("maxTokens") instanceof Number n ? n.intValue() : null);
@@ -266,7 +267,7 @@ public class ModelConfigController {
                 return err("模型条目不存在: " + n.longValue());
             }
             baseUrl = entry.getBaseUrl();
-            apiKey = entry.getApiKey();
+            apiKey = cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(entry.getApiKey());
             modelId = entry.getModelId();
         } else {
             baseUrl = str(body, "baseUrl");
@@ -354,8 +355,8 @@ public class ModelConfigController {
         json.put("displayName", m.getDisplayName());
         json.put("vendor", m.getVendor());
         json.put("baseUrl", m.getBaseUrl());
-        // apiKey 掩码回显：原样传回 = 未修改（owb 红线）
-        json.put("apiKeyMasked", mask(m.getApiKey()));
+        // apiKey 掩码回显：解密后掩码（存储态密文，安全基线 B-P1）；密钥不可用时掩码兜底
+        json.put("apiKeyMasked", mask(safeDecrypt(m.getApiKey())));
         json.put("modelId", m.getModelId());
         json.put("thinkingOverride", m.getThinkingOverride());
         json.put("maxTokens", m.getMaxTokens());
@@ -374,6 +375,15 @@ public class ModelConfigController {
             return "****";
         }
         return key.substring(0, 4) + "****" + key.substring(key.length() - 4);
+    }
+
+    /** 掩码前的解密：密钥不可用时不抛错（列表页不能因单条凭证解密失败而挂） */
+    private static String safeDecrypt(String stored) {
+        try {
+            return cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(stored);
+        } catch (IllegalStateException e) {
+            return "****（密钥不匹配，需重录）";
+        }
     }
 
     private static String str(Map<String, Object> body, String key) {

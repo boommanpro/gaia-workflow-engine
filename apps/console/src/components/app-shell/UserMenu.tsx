@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { getApiBaseUrl } from '../../utils/apiConfig';
 import { useLanguage, t } from '../../i18n';
 import { CHAT, useThemeMode, setThemeMode, type ThemeMode } from '../../chat/theme';
 import avatarUrl from '../../assets/boommanpro.png';
@@ -161,6 +162,23 @@ export const UserMenu: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [openSub, setOpenSub] = useState<SubKey | null>(null);
   const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
+  // 管理面登录（2026-12-12 安全基线提案 A4）：enabled 且已登录时展示账号 + 退出登录
+  const [authUser, setAuthUser] = useState<string | null>(null);
+  useEffect(() => {
+    void (async () => {
+      try {
+        const resp = await fetch(`${getApiBaseUrl()}/auth/status`);
+        const body = (await resp.json()) as {
+          enabled?: boolean;
+          authenticated?: boolean;
+          username?: string | null;
+        };
+        setAuthUser(body?.enabled && body?.authenticated && body.username ? body.username : null);
+      } catch {
+        setAuthUser(null);
+      }
+    })();
+  }, []);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -317,12 +335,46 @@ export const UserMenu: React.FC = () => {
                   {name}
                 </div>
                 <div style={{ fontSize: 11.5, color: CHAT.textMuted }}>
-                  {t('shell.localAccount')}
+                  {authUser ?? t('shell.localAccount')}
                 </div>
               </div>
             </div>
 
             <div style={{ height: 1, background: CHAT.lineSoft, margin: '0 4px 6px' }} />
+
+            {authUser && (
+              <HoverRow
+                onClick={() => {
+                  void (async () => {
+                    try {
+                      await fetch(`${getApiBaseUrl()}/auth/logout`, { method: 'POST' });
+                    } catch {
+                      // 登出失败也照常跳转（会话失效后接口自身会 401）
+                    }
+                    setOpen(false);
+                    window.location.href = '/login?returnTo=' + encodeURIComponent('/chat');
+                  })();
+                }}
+              >
+                <span style={{ display: 'flex', color: CHAT.textSub }}>
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <path d="M16 17l5-5-5-5" />
+                    <path d="M21 12H9" />
+                  </svg>
+                </span>
+                <span style={{ flex: 1, color: CHAT.text }}>{t('shell.logout')}</span>
+              </HoverRow>
+            )}
 
             {/* 语言切换暂缓开放（i18n/index.ts 恒定中文）。此前这里有一行「语言」菜单，
               点开只有一句「待实现」——没有功能的入口先不展示；英文体系跟上后从 git 历史取回 */}

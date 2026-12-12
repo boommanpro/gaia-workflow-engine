@@ -38,23 +38,34 @@ public class GaiaWorkflowVersionController {
         }
 
     /**
-     * 获取指定工作流的所有版本列表
+     * 获取指定工作流的所有版本列表（读取出口解密：编辑器所见与既有体验一致——凭证明文，
+     * 存储态为密文，安全基线 B）
      */
     @GetMapping("/list/{workflowCode}")
     public List<GaiaWorkflowVersion> listVersionsByWorkflowCode(@PathVariable String workflowCode) {
-        return workflowVersionService.list(
+        List<GaiaWorkflowVersion> versions = workflowVersionService.list(
             new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<GaiaWorkflowVersion>()
                 .eq("workflow_code", workflowCode)
                     .orderByDesc("created_at")
         );
+        for (GaiaWorkflowVersion v : versions) {
+            v.setWorkflowData(cn.boommanpro.gaia.workflow.app.service.WorkflowCredentialScanner
+                    .decryptCredentials(v.getWorkflowData()));
+        }
+        return versions;
     }
 
     /**
-     * 根据ID获取版本详情
+     * 根据ID获取版本详情（读取出口解密，同上）
      */
     @GetMapping("/{id}")
     public GaiaWorkflowVersion getVersionById(@PathVariable Long id) {
-        return workflowVersionService.getById(id);
+        GaiaWorkflowVersion version = workflowVersionService.getById(id);
+        if (version != null) {
+            version.setWorkflowData(cn.boommanpro.gaia.workflow.app.service.WorkflowCredentialScanner
+                    .decryptCredentials(version.getWorkflowData()));
+        }
+        return version;
     }
 
     /**

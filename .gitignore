@@ -213,3 +213,7 @@ logo-design/
 
 # 本地工具会话产物（video agent）
 .video_agent/
+
+# 凭证加密密钥（安全基线 B，数据目录自动生成，绝不入库）
+gaia_secret.key
+

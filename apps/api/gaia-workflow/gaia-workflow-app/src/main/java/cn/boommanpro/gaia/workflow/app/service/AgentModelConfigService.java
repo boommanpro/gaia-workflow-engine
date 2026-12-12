@@ -120,11 +120,11 @@ public class AgentModelConfigService {
         }
     }
 
-    /** llm_model 条目 → 运行时配置（含思考参数解析） */
+    /** llm_model 条目 → 运行时配置（含思考参数解析）。api_key 存储态密文（安全基线 B-P1），读取解密 */
     private LlmConfig fromEntry(LlmModel entry, String sessionKey) {
         LlmConfig result = new LlmConfig();
         result.setApiHost(entry.getBaseUrl());
-        result.setApiKey(entry.getApiKey());
+        result.setApiKey(cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(entry.getApiKey()));
         result.setModel(entry.getModelId());
         // temperature/maxTokens/contextWindow：条目缺省时沿用平台默认（yml）
         result.setTemperature(entry.getTemperature() != null
@@ -231,7 +231,9 @@ public class AgentModelConfigService {
                 JSONObject json = JSONUtil.parseObj(config.getConfigData());
                 LlmConfig result = new LlmConfig();
                 result.setApiHost(json.getStr("apiHost", properties.getLlm().getApiHost()));
-                result.setApiKey(json.getStr("apiKey", properties.getLlm().getApiKey()));
+                // llm_config.apiKey 存储态密文（安全基线 B-P1），读取解密；env 兜底为明文（无前缀原样）
+                result.setApiKey(cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(
+                        json.getStr("apiKey", properties.getLlm().getApiKey())));
                 result.setModel(json.getStr("model", properties.getLlm().getModel()));
                 result.setTemperature(json.getDouble("temperature", properties.getLlm().getTemperature()));
                 result.setMaxTokens(json.getInt("maxTokens", properties.getLlm().getMaxTokens()));

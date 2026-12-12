@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -93,7 +94,10 @@ class AgentDataSeederLlmModelTest {
         assertEquals("glm-4-flash", entry.getDisplayName(), "显示名以 modelId 为主，模型管理里一眼可认");
         assertEquals("custom", entry.getVendor());
         assertEquals("https://www.dmxapi.cn/v1", entry.getBaseUrl());
-        assertEquals("sk-test-not-a-real-key", entry.getApiKey());
+        // 安全基线 B-P1（2026-12-12）：种子条目 api_key 密文落库，解密还原明文
+        assertEquals("sk-test-not-a-real-key",
+                cn.boommanpro.gaia.workflow.infra.extend.security.CredentialCrypto.decrypt(entry.getApiKey()));
+        assertTrue(entry.getApiKey().startsWith("enc:v1:"), "存储态必须是密文");
         assertEquals("glm-4-flash", entry.getModelId());
         assertEquals(0.3, entry.getTemperature());
         assertEquals(2048, entry.getMaxTokens());

@@ -37,6 +37,12 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- 管理面登录（2026-12-12 安全基线提案）：仅 bcrypt，不引 Spring Security 全家桶 -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
         <!-- 节点参数 JSON Schema 校验（NodeSchemaRegistry / WorkflowDslValidator S3 段）。
              版本必须与 AgentScope SDK 传递依赖的版本一致（2.0.0）：在这里声明任何其他版本
              都会以 Maven「最近优先」覆盖它，把 agentscope 编译所用的 API 换掉——

@@ -4,13 +4,16 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 
 import { Releases } from './pages/Releases';
 import { NotFound } from './pages/NotFound';
+import { LoginPage } from './pages/LoginPage';
 import { LandingPage } from './pages/LandingPage';
 import { Home } from './pages/Home';
 import { WorkflowsLayout } from './pages/admin/WorkflowsLayout';
 import { WorkflowManagement } from './pages/admin/WorkflowManagement';
-import { AutomationsLayout } from './pages/admin/AutomationsLayout';
-import { AutomationsManagement } from './pages/admin/AutomationsManagement';
 import { TemplateManagement } from './pages/admin/TemplateManagement';
+import { TemplateCenterPage } from './pages/admin/TemplateCenterPage';
+import { TemplateCenterLayout } from './pages/admin/TemplateCenterLayout';
+import { AutomationsManagement } from './pages/admin/AutomationsManagement';
+import { AutomationsLayout } from './pages/admin/AutomationsLayout';
 import { AgentConfigManagement } from './pages/admin/AgentConfigManagement';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { t } from './i18n';
@@ -143,6 +146,9 @@ function App() {
             {/* 产品宣传首页 */}
             <Route path="/" element={<LandingPage />} />
 
+            {/* 管理面登录（无外壳；仅 gaia.auth.enabled=true 的部署可达，401 闸门跳转进来） */}
+            <Route path="/login" element={<LoginPage />} />
+
             {/* 应用外壳（左栏 / 顶栏 / 右栏）只挂载一次：下面这些页面切换时外壳不重建 */}
             <Route element={<AppShellLayout />}>
               {/* 对话主页（任务即会话） */}
@@ -157,6 +163,11 @@ function App() {
               {/* 定时任务中心（应用态一级页面：定时场景自动调用工作流） */}
               <Route path="/automations" element={<AutomationsLayout />}>
                 <Route index element={<AutomationsManagement />} />
+              </Route>
+
+              {/* 模板中心（应用态一级页面：内置 + 用户模板浏览/使用/分享，2026-12-12 提案） */}
+              <Route path="/templates" element={<TemplateCenterLayout />}>
+                <Route index element={<TemplateCenterPage />} />
               </Route>
 
               {/* 设置二级区（偏后台的能力；左下角「设置」进入） */}
