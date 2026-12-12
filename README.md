@@ -24,7 +24,7 @@
 
 ## 看看 Gaia 能做什么
 
-https://github.com/user-attachments/assets/2530ba1e-3ac2-49c3-835f-87ed9f77b44c
+https://github.com/user-attachments/assets/e2d7deee-1431-48c6-b3cf-6f8dbe94865c
 
 ## 核心亮点
 
