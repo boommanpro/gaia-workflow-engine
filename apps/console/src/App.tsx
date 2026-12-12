@@ -7,12 +7,14 @@ import { NotFound } from './pages/NotFound';
 import { LoginPage } from './pages/LoginPage';
 import { LandingPage } from './pages/LandingPage';
 import { Home } from './pages/Home';
+import { AppChatPage } from './pages/app/AppChatPage';
 import { WorkflowsLayout } from './pages/admin/WorkflowsLayout';
 import { WorkflowManagement } from './pages/admin/WorkflowManagement';
 import { TemplateCenterPage } from './pages/admin/TemplateCenterPage';
 import { TemplateCenterLayout } from './pages/admin/TemplateCenterLayout';
 import { AutomationsManagement } from './pages/admin/AutomationsManagement';
 import { AutomationsLayout } from './pages/admin/AutomationsLayout';
+import { ApprovalsCenter } from './pages/admin/ApprovalsCenter';
 import { AgentConfigManagement } from './pages/admin/AgentConfigManagement';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { t } from './i18n';
@@ -145,6 +147,10 @@ function App() {
             {/* 产品宣传首页 */}
             <Route path="/" element={<LandingPage />} />
 
+            {/* 对话应用（对话运行面：和已发布工作流对话；无外壳极简布局，2026-12-12 提案） */}
+            <Route path="/app" element={<AppChatPage />} />
+            <Route path="/app/:workflowCode" element={<AppChatPage />} />
+
             {/* 管理面登录（无外壳；仅 gaia.auth.enabled=true 的部署可达，401 闸门跳转进来） */}
             <Route path="/login" element={<LoginPage />} />
 
@@ -163,6 +169,9 @@ function App() {
               <Route path="/automations" element={<AutomationsLayout />}>
                 <Route index element={<AutomationsManagement />} />
               </Route>
+
+              {/* 审批中心（HITL：审批节点挂起的工作流在此决策续跑，2026-12-12 提案） */}
+              <Route path="/approvals" element={<ApprovalsCenter />} />
 
               {/* 模板中心（应用态一级页面：内置 + 用户模板浏览/使用/分享，2026-12-12 提案） */}
               <Route path="/templates" element={<TemplateCenterLayout />}>

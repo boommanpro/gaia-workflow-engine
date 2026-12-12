@@ -60,7 +60,7 @@ class CancelPropagationExecutorTest {
         doAnswer(inv -> null).when(history)
             .recordEditorRun(anyString(), anyString(), any(), any(), anyLong());
 
-        ThreadPoolAsyncWorkflowExecutor executor = new ThreadPoolAsyncWorkflowExecutor(repo, history);
+        ThreadPoolAsyncWorkflowExecutor executor = new ThreadPoolAsyncWorkflowExecutor(repo, history, event -> { });
         executor.init(); // executorService 由 @PostConstruct 创建，手动 new 时需显式初始化
 
         String schema = "{\"nodes\":["

@@ -301,7 +301,68 @@ export interface RecentCall {
   createdAt?: string;
 }
 
+export interface ApprovalContent {
+  content?: string;
+  prompt?: string;
+  allowEditInput?: boolean;
+}
+
+export interface ApprovalPendingItem {
+  approvalId: string;
+  taskId: string;
+  nodeId: string;
+  workflowCode?: string;
+  title?: string;
+  prompt?: string;
+  content?: ApprovalContent;
+  status?: string;
+  allowEditInput?: boolean;
+  timeoutSeconds?: number;
+  timeoutPolicy?: string;
+  expiresAt?: string;
+  createdAt?: string;
+}
+
+export interface ApprovalPendingResponse {
+  items: ApprovalPendingItem[];
+  total: number;
+}
+
+export interface ApprovalPageResponse {
+  records?: ApprovalPendingItem[];
+  total?: number;
+  current?: number;
+  pages?: number;
+}
+
+export interface ApprovalDecisionResponse {
+  status?: string;
+  approvalId?: string;
+  resumedTaskId?: string;
+}
+
 export const workflowApi = {
+  // ==================== HITL 审批（2026-12-12 审批节点提案） ====================
+  /** 待审批项（审批中心 / 试跑面板审批卡数据源） */
+  approvalPending: () => request<ApprovalPendingResponse>('/approval/pending'),
+  approvalList: (status?: string, page = 1, size = 20) =>
+    request<ApprovalPageResponse>(
+      `/approval?${new URLSearchParams({
+        ...(status ? { status } : {}),
+        page: String(page),
+        size: String(size),
+      })}`
+    ),
+  /** 审批决策（幂等；成功返回 resumedTaskId = 续跑任务） */
+  approvalDecide: (
+    approvalId: string,
+    body: { decision: 'approve' | 'reject'; comment?: string; editedInput?: string }
+  ) =>
+    request<ApprovalDecisionResponse>(`/approval/${approvalId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
   // Workflow CRUD
   listWorkflows: () => request<GaiaWorkflow[]>('/workflow/list'),
   getWorkflowById: (id: number) => request<GaiaWorkflow>(`/workflow/${id}`),

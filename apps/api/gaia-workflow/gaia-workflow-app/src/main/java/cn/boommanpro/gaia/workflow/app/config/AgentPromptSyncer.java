@@ -81,13 +81,16 @@ public class AgentPromptSyncer {
     private void upsertConfig(String configKey, String configType, String title, String content, String description) {
         Integer exists = jdbc.queryForObject(
             "SELECT COUNT(*) FROM agent_config WHERE config_key = ?", Integer.class, configKey);
+        // 2026-12-12-pg-persistence D：时间戳由 JVM 侧生成参数化（datetime('now') 为 SQLite 专有，
+        // 与 schema.sql 时间列无默认值的既有惯例一致）
+        String now = java.time.LocalDateTime.now().toString();
         if (exists != null && exists > 0) {
-            jdbc.update("UPDATE agent_config SET content = ?, description = ?, updated_at = datetime('now') "
-                + "WHERE config_key = ?", content, description, configKey);
+            jdbc.update("UPDATE agent_config SET content = ?, description = ?, updated_at = ? "
+                + "WHERE config_key = ?", content, description, now, configKey);
         } else {
             jdbc.update("INSERT INTO agent_config (config_key, config_type, title, content, description, created_at, updated_at) "
-                    + "VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
-                configKey, configType, title, content, description);
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                configKey, configType, title, content, description, now, now);
         }
     }
 

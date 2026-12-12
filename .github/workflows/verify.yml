@@ -24,6 +24,9 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: PG schema drift check（派生物与手写源一致，P-01）
+        run: node scripts/generate-pg-schema.mjs --check
+
       - name: Run tests
         run: mvn -B test
         working-directory: apps/api/gaia-workflow

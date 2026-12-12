@@ -44,6 +44,8 @@ export const getNodeLabel = (type: string): string => {
       return t('node.label.string-format');
     case WorkflowNodeType.Workflow:
       return t('node.label.workflow');
+    case WorkflowNodeType.Approval:
+      return t('node.label.approval');
     default:
       return type;
   }
@@ -82,6 +84,8 @@ export const getNodeDescription = (type: string): string => {
       return t('node.desc.string-format');
     case WorkflowNodeType.Workflow:
       return t('node.desc.workflow');
+    case WorkflowNodeType.Approval:
+      return t('node.desc.approval');
     default:
       return '';
   }

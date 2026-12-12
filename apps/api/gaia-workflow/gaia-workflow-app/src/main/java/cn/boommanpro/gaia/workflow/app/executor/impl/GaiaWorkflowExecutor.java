@@ -2,6 +2,7 @@ package cn.boommanpro.gaia.workflow.app.executor.impl;
 
 import cn.boommanpro.gaia.workflow.base.GaiaWorkflow;
 import cn.boommanpro.gaia.workflow.app.executor.WorkflowExecutor;
+import cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException;
 import cn.boommanpro.gaia.workflow.app.domain.testrun.model.ErrorMessage;
 import cn.boommanpro.gaia.workflow.app.domain.testrun.model.Messages;
 import cn.boommanpro.gaia.workflow.app.domain.testrun.model.NodeReport;
@@ -47,10 +48,22 @@ public class GaiaWorkflowExecutor implements WorkflowExecutor, ApplicationContex
             workflow = createWorkflow(schema);
             Map<String, Object> result = workflow.run(inputs);
 
+            // 2026-12-12 HITL：同步执行路径遇审批节点——同步调用方（REST/MCP）拿不到
+            // 小时级阻塞结果，不挂起等待，抛结构化异常由控制器转为可指引的错误。
+            if (workflow.isSuspended()) {
+                cn.boommanpro.gaia.workflow.base.model.ChainNode suspended = workflow.getSuspendedNode();
+                String nodeId = suspended != null ? suspended.getId() : "unknown";
+                recordTestCallLog(schema, inputs, null, startTime,
+                    new cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException(nodeId), workflow);
+                throw new WorkflowApprovalRequiredException(nodeId);
+            }
+
             // 记录测试调用日志
             recordTestCallLog(schema, inputs, result, startTime, null, workflow);
 
             return result;
+        } catch (cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException e) {
+            throw e;
         } catch (Exception e) {
             logger.error("执行工作流失败", e);
             // 记录测试调用日志（包含错误信息）

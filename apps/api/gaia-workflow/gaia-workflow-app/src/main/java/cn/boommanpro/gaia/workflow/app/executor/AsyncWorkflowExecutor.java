@@ -19,5 +19,18 @@ public interface AsyncWorkflowExecutor {
      * @param input 工作流输入参数
      */
     void executeAsync(String taskId, TaskInfo taskInfo, TaskRunInput input);
+
+    /**
+     * HITL（2026-12-12 审批节点）：从挂起节点异步续跑。
+     *
+     * @param taskId        任务 ID（沿用原 run 的 taskId）
+     * @param taskInfo      重建的任务信息
+     * @param input         输入（schema = 版本锁定 DSL；inputs = 审批决策注入键值）
+     * @param resumeNodeId  挂起节点 ID
+     * @param pausedState   挂起时捕获的链状态（{@link cn.boommanpro.gaia.workflow.base.model.Chain#captureState()}）；
+     *                      null 表示不恢复上下文（仅从该节点起跑）
+     */
+    void executeResumeAsync(String taskId, TaskInfo taskInfo, TaskRunInput input,
+                            String resumeNodeId, java.util.Map<String, Object> pausedState);
 }
 

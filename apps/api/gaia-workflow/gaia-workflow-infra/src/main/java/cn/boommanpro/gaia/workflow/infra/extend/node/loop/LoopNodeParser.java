@@ -210,6 +210,14 @@ public class LoopNodeParser extends BaseNodeParser<LoopNode> {
      * 根据block类型创建对应的节点
      */
     private ChainNode createNodeFromBlock(JSONObject blockJson, String blockType) {
+        // 2026-12-12 HITL：审批节点不得置于 loop 容器内——循环每轮迭代重置
+        // 子链状态（resetIterationState），外层挂起/恢复语义不覆盖循环内暂停。
+        // 在 try 之外显式拒绝（try 会吞异常返回 null），让 APPROVAL_IN_LOOP 冒泡到解析失败。
+        if (cn.boommanpro.gaia.workflow.base.type.NodeTypeEnum.APPROVAL.getCode().equals(blockType)) {
+            throw new IllegalArgumentException("APPROVAL_IN_LOOP：审批节点（"
+                + blockJson.getStr("id") + "）不能放在循环节点内部——循环体每轮重置状态，"
+                + "审批挂起无法跨迭代恢复；请把审批移到循环外层");
+        }
         try {
             // 获取全局的节点解析器映射
             ChainParser chainParser = new ChainParser();

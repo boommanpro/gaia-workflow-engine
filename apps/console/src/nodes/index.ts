@@ -21,6 +21,7 @@ import { BreakNodeRegistry } from './break';
 import { BranchNodeRegistry } from './branches';
 import { BlockStartNodeRegistry } from './block-start';
 import { BlockEndNodeRegistry } from './block-end';
+import { ApprovalNodeRegistry } from './approval';
 
 export { WorkflowNodeType } from './constants';
 
@@ -40,6 +41,7 @@ export const nodeRegistries: FlowNodeRegistry[] = [
   VariableNodeRegistry,
   GroupNodeRegistry,
   BranchNodeRegistry,
+  ApprovalNodeRegistry,
   // 存量数据由 document/migrations.ts 载入时迁移为 branches
   StringFormatNodeRegistry,
   WorkflowNodeRegistry,

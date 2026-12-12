@@ -21,4 +21,5 @@ export enum WorkflowNodeType {
   Break = 'break',
   StringFormat = 'string-format',
   Workflow = 'workflow',
+  Approval = 'approval',
 }

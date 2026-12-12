@@ -81,6 +81,8 @@ public final class WorkflowLayoutEngine {
         Map.entry("string-format", new int[]{300, 390}),
         Map.entry("condition", new int[]{300, 210}),
         Map.entry("branches", new int[]{300, 210}),
+        // 2026-12-12 HITL：审批节点（与前端 ApprovalNodeRegistry.meta.size 同源）
+        Map.entry("approval", new int[]{300, 210}),
         Map.entry("workflow", new int[]{300, 280}),
         Map.entry("loop", new int[]{364, 244}),
         Map.entry("break", new int[]{300, 54}),

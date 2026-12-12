@@ -266,6 +266,53 @@ export const ApiDocModal: React.FC<ApiDocModalProps> = ({
           </div>
         </div>
 
+        {/* 对话应用入口（对话运行面提案 C：已发布即含对话入口） */}
+        <div
+          style={{
+            border: '1px solid var(--g-accent-border, #e3e3e3)',
+            borderRadius: 12,
+            background: 'var(--g-accent-soft, #f0f0f0)',
+            padding: 14,
+            marginBottom: 14,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--g-text)' }}>
+              💬 {t('apiDocs.chatTitle')}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--g-text-muted)', marginTop: 2 }}>
+              {t('apiDocs.chatDesc')}
+            </div>
+          </div>
+          <code
+            style={{
+              flex: 1,
+              minWidth: 200,
+              wordBreak: 'break-all',
+              background: 'var(--g-bg, #fff)',
+              borderRadius: 8,
+              padding: '7px 10px',
+              fontSize: 12,
+            }}
+          >
+            {`${window.location.origin}/app/${meta.workflowCode}`}
+          </code>
+          <SemiButton
+            size="small"
+            onClick={() => {
+              const url = `${window.location.origin}/app/${meta.workflowCode}`;
+              void navigator.clipboard?.writeText(url);
+            }}
+            style={{ borderRadius: 6 }}
+          >
+            {t('apiDocs.chatCopy')}
+          </SemiButton>
+        </div>
+
         {/* 接口地址 + 鉴权：宽屏下并排 */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <div

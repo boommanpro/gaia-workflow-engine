@@ -1,0 +1,2 @@
+org.springframework.boot.env.EnvironmentPostProcessor=\
+  cn.boommanpro.gaia.workflow.app.config.GaiaDataSourceEnvironmentPostProcessor

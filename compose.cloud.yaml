@@ -1,0 +1,90 @@
+# 生产推荐路径：直接拉官方镜像（零本地构建）。
+# 用法：cp .env.example .env（至少按公网部署注释配置安全面）→
+#       docker compose -f compose.cloud.yaml up -d
+# 版本固定：GAIA_VERSION=v1.3.0（.env 中设置；latest 跟随最近一次成功发布）。
+
+services:
+  api:
+    image: ghcr.io/boommanpro/gaia-api:${GAIA_VERSION:-latest}
+    environment:
+      # ---- 公网部署安全面（compose 本地构建路径同款语义）----
+      # 公网必须 true，并用 GAIA_ADMIN_USER/GAIA_ADMIN_PASSWORD 引导首启管理员。
+      GAIA_AUTH_ENABLED: ${GAIA_AUTH_ENABLED:-false}
+      # 实例级 Key：保护 MCP 端点与对外 API 面；公网必须配置。
+      GAIA_API_KEY: ${GAIA_API_KEY:-}
+      GAIA_CORS_ALLOWED_ORIGINS: ${GAIA_CORS_ALLOWED_ORIGINS:-}
+      GAIA_LLM_API_KEY: ${GAIA_LLM_API_KEY:-}
+      GAIA_ADMIN_USER: ${GAIA_ADMIN_USER:-}
+      GAIA_ADMIN_PASSWORD: ${GAIA_ADMIN_PASSWORD:-}
+      # Required only when an externally hosted Agent must call Gaia's MCP endpoint.
+      GAIA_MCP_PUBLIC_URL: ${GAIA_MCP_PUBLIC_URL:-}
+      # 凭据不入容器日志（与 compose.yaml 同款防御纵深）。
+      MYBATIS_PLUS_CONFIGURATION_LOG_IMPL: org.apache.ibatis.logging.nologging.NoLoggingImpl
+      # 数据源（2026-12-12-pg-persistence）：GAIA_DB_TYPE=postgresql 时启用下方 postgres 服务
+      GAIA_DB_TYPE: ${GAIA_DB_TYPE:-sqlite}
+      GAIA_DB_URL: ${GAIA_DB_URL:-}
+      GAIA_DB_USER: ${GAIA_DB_USER:-}
+      GAIA_DB_PASSWORD: ${GAIA_DB_PASSWORD:-}
+    volumes:
+      - gaia_data:/data
+    networks:
+      - gaia_internal
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/boommanpro/gaia-web:${GAIA_VERSION:-latest}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${GAIA_HTTP_PORT:-8080}:8080"
+    networks:
+      - gaia_internal
+    restart: unless-stopped
+
+  # ---- 可选：Caddy 自动 TLS 反代（公网部署示例）----
+  # 取消注释并在 .env 设置 GAIA_DOMAIN=gaia.example.com；Caddy 自动签发证书。
+  # caddy:
+  #   image: caddy:2-alpine
+  #   restart: unless-stopped
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   environment:
+  #     GAIA_DOMAIN: ${GAIA_DOMAIN:-gaia.example.com}
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy_data:/data
+  #     - caddy_config:/config
+  #   networks:
+  #     - gaia_internal
+
+  # ---- 可选：PostgreSQL（GAIA_DB_TYPE=postgresql 时取消 profile 即随默认启动）----
+  # 首次启用先建库：docker compose -f compose.cloud.yaml exec api sh -c 'true' 无关——
+  # PG 由 api 以 GAIA_DB_URL=... 指向 postgres 服务，建表启动时自动执行。
+  postgres:
+    image: postgres:16-alpine
+    profiles: [pg]
+    environment:
+      POSTGRES_DB: gaia
+      POSTGRES_USER: ${GAIA_DB_USER:-gaia}
+      POSTGRES_PASSWORD: ${GAIA_DB_PASSWORD:-}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - gaia_internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GAIA_DB_USER:-gaia} -d gaia"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  gaia_data:
+  pg_data:
+  # caddy_data:
+  # caddy_config:
+
+networks:
+  gaia_internal:

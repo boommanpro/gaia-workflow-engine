@@ -3,6 +3,7 @@ package cn.boommanpro.gaia.workflow.base;
 import cn.boommanpro.gaia.workflow.base.listener.ChainExecutionListener;
 import cn.boommanpro.gaia.workflow.base.model.ChainNodeExecuteInfo;
 import cn.boommanpro.gaia.workflow.base.model.Chain;
+import cn.boommanpro.gaia.workflow.base.model.ChainNode;
 import cn.boommanpro.gaia.workflow.base.node.ChainParser;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
@@ -120,6 +121,35 @@ public class GaiaWorkflow {
     /** 是否已请求取消 */
     public boolean isCancelRequested() {
         return chain != null && chain.isCancelRequested();
+    }
+
+    // ==================== HITL（审批节点，2026-12-12） ====================
+
+    /** 工作流是否处于挂起态（审批等待）。 */
+    public boolean isSuspended() {
+        return chain != null && chain.getChainStatus() == cn.boommanpro.gaia.workflow.base.type.ChainStatus.SUSPEND;
+    }
+
+    /** 当前挂起节点（非挂起态返回 null）。 */
+    public ChainNode getSuspendedNode() {
+        return chain != null ? chain.getSuspendedNode() : null;
+    }
+
+    /** 捕获可恢复状态（HITL 挂起落库），见 {@link Chain#captureState()}。 */
+    public Map<String, Object> captureState() {
+        return toChain().captureState();
+    }
+
+    /** 恢复 {@link #captureState()} 的状态到重建链上，见 {@link Chain#restoreState(Map)}。 */
+    public void restoreState(Map<String, Object> state) {
+        toChain().restoreState(state);
+    }
+
+    /**
+     * 从指定节点异步续跑（审批恢复）：决策经 variables 并入 memory。
+     */
+    public CompletableFuture<Map<String, Object>> resumeFromAsync(String resumeNodeId, Map<String, Object> variables) {
+        return toChain().executeResumeAsync(resumeNodeId, variables);
     }
 
     /**

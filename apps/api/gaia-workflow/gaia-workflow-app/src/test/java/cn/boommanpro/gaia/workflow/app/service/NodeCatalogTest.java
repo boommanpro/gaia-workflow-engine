@@ -18,7 +18,8 @@ class NodeCatalogTest {
     @Test
     void catalogCoversSchemasAndSafeDefaults() throws Exception {
         Set<String> creatable = NodeSchemaRegistry.aiCreatableTypes();
-        assertEquals(16, NodeSchemaRegistry.schemaTypes().size());
+        // 2026-12-12 HITL：approval 审批节点入目录（16 → 17）
+        assertEquals(17, NodeSchemaRegistry.schemaTypes().size());
         ObjectMapper mapper = new ObjectMapper();
         for (String type : NodeSchemaRegistry.schemaTypes()) {
             JsonNode contract = NodeSchemaRegistry.contract(type);

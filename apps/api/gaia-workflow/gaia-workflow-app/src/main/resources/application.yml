@@ -1,13 +1,17 @@
 
+# 数据源（2026-12-12-pg-persistence）：默认 SQLite 单文件（桌面/单机零配置不变）；
+# GAIA_DB_TYPE=postgresql 时按下方 on-property 文档切 PG（GAIA_DB_URL/USER/PASSWORD 注入）。
 spring:
   datasource:
-    url: jdbc:sqlite:gaia_workflow.db
-    driver-class-name: org.sqlite.JDBC
-    username:
-    password:
+    # 归一自 GaiaDataSourceEnvironmentPostProcessor（GAIA_DB_TYPE=postgresql 切 PG；
+    # 其余含空串一律 SQLite，桌面/单机零配置不变）
+    url: ${gaia.datasource.url}
+    driver-class-name: ${gaia.datasource.driver}
+    username: ${gaia.datasource.username:}
+    password: ${gaia.datasource.password:}
   sql:
     init:
-      schema-locations: classpath:sql/schema.sql
+      schema-locations: ${gaia.datasource.schema-locations}
       mode: always
   application:
     name: gaia-workflow-app
@@ -126,3 +130,4 @@ workflow:
   execute:
     # 执行前预检：生效版本先过 WorkflowDslValidator，error 级问题直接拒绝执行（false 可临时关闭）
     pre-validate: true
+

@@ -76,6 +76,9 @@ export function historyStatusToKind(status?: string | null): ReplayStatusKind {
     case 'canceled':
     case 'cancelled':
       return 'canceled';
+    case 'waiting_approval':
+      // HITL：挂起运行的回放口径——不算失败/取消，按未完成（pending）呈现
+      return 'pending';
     default:
       return 'pending';
   }

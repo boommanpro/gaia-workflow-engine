@@ -430,6 +430,20 @@ public class Chain extends ChainNode {
                     onNodeExecuteStart(nodeContext);
 
                     executeResult = chainNode.execute(this);
+
+                    // 2026-12-12 HITL（审批节点）：执行体调 chain.suspend(node) 请求挂起时，
+                    // 节点置 WAIT、不写输出快照、不派发下游——恢复时从 suspendNodes 重新起跑，
+                    // 本节点将再次执行并返回真实输出（决策经 memory 注入）。既有的
+                    // ChainStatus.SUSPEND 原语此前为零调用，本分支是其第一个消费方。
+                    if (this.chainStatus == ChainStatus.SUSPEND) {
+                        chainNode.setStatus(ChainNodeStatus.WAIT);
+                        chainNodeExecuteInfo.setStatus(ChainNodeStatus.WAIT);
+                        if (isAsync) {
+                            notifyNodeStatusChanged(chainNode.getId(), chainNodeExecuteInfo);
+                        }
+                        return;
+                    }
+
                     chainNodeExecuteInfo.setExecuteResult(JSONUtil.toJsonStr(executeResult));
 
                     List<Parameter> outputParameters = chainNode.getOutputParameters();
@@ -737,6 +751,179 @@ public class Chain extends ChainNode {
                 this::executeInternal);
     }
 
+    /**
+     * HITL：从指定节点异步续跑（审批恢复）。
+     * 把目标节点放进 suspendNodes（getStartNodes 优先返回它们），入边标 TRUE
+     * 满足依赖检查（重建链上入边默认 READY 会被判 WAIT），然后走既有
+     * executeAsync 通道——决策数据经 variables 并入 memory，由节点自行读取。
+     */
+    public CompletableFuture<Map<String, Object>> executeResumeAsync(String resumeNodeId, Map<String, Object> variables) {
+        ChainNode resumeNode = getNodeById(resumeNodeId);
+        if (resumeNode == null) {
+            throw new IllegalArgumentException("恢复节点不存在: " + resumeNodeId);
+        }
+        for (ChainEdge inwardEdge : resumeNode.getInwardEdges()) {
+            inwardEdge.setStatus(ChainEdgeStatus.TRUE);
+        }
+        // 恢复链上快照还原的执行信息为 WAIT（挂起态）——不清掉会在
+        // doExecuteNodeInternal 的 WAIT 短路处直接返回，节点永远不重跑
+        resumeNode.setStatus(ChainNodeStatus.READY);
+        ChainNodeExecuteInfo resumeInfo = executeInfoMap.get(resumeNodeId);
+        if (resumeInfo != null) {
+            resumeInfo.setStatus(ChainNodeStatus.READY);
+        }
+        suspendNodes.putIfAbsent(resumeNode.getId(), resumeNode);
+        return executeAsync(variables);
+    }
+
+    /** 审批决策经 memory 注入恢复执行的键前缀（节点 id 拼接）；注入/读取两侧共用。 */
+    public static final String APPROVAL_DECISION_KEY_PREFIX = "__approval_decision:";
+
+    /**
+     * HITL：捕获可恢复状态（memory + 节点/边状态 + 执行信息）。
+     * 挂起落库用；恢复时 restoreState 到重建的链上，保证：已执行节点保留终态与报告
+     * （否则并行分支在恢复链上永远 READY，waitForCompletion 死等）。
+     */
+    public Map<String, Object> captureState() {
+        Map<String, Object> state = new LinkedHashMap<>();
+        state.put("memory", new LinkedHashMap<>(memory));
+        Map<String, String> nodeStatuses = new LinkedHashMap<>();
+        if (nodes != null) {
+            for (ChainNode node : nodes) {
+                nodeStatuses.put(node.getId(), node.getStatus().name());
+            }
+        }
+        state.put("nodeStatuses", nodeStatuses);
+        Map<String, String> edgeStatuses = new LinkedHashMap<>();
+        if (edges != null) {
+            for (ChainEdge edge : edges) {
+                edgeStatuses.put(edge.getId(), edge.getStatus().name());
+            }
+        }
+        state.put("edgeStatuses", edgeStatuses);
+        List<Map<String, Object>> infos = new ArrayList<>();
+        for (ChainNodeExecuteInfo info : executeInfoMap.values()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", info.getId());
+            m.put("executeInfoId", info.getExecuteInfoId());
+            m.put("type", info.getType() != null ? info.getType().name() : null);
+            m.put("status", info.getStatus() != null ? info.getStatus().name() : null);
+            m.put("branch", info.getBranch());
+            m.put("inputsResult", info.getInputsResult());
+            m.put("executeResult", info.getExecuteResult());
+            m.put("outputResult", info.getOutputResult());
+            m.put("exception", info.getException());
+            m.put("triggerTime", info.getTriggerTime());
+            m.put("startTime", info.getStartTime());
+            m.put("endTime", info.getEndTime());
+            infos.add(m);
+        }
+        state.put("executeInfos", infos);
+        return state;
+    }
+
+    /** HITL：恢复 {@link #captureState()} 捕获的状态到重建的链上（幂等可重复调用）。 */
+    @SuppressWarnings("unchecked")
+    public void restoreState(Map<String, Object> state) {
+        if (state == null) {
+            return;
+        }
+        Object memoryState = state.get("memory");
+        if (memoryState instanceof Map) {
+            memory.putAll((Map<String, Object>) memoryState);
+        }
+        Object nodeStatuses = state.get("nodeStatuses");
+        if (nodeStatuses instanceof Map && nodes != null) {
+            for (ChainNode node : nodes) {
+                Object s = ((Map<String, Object>) nodeStatuses).get(node.getId());
+                if (s != null) {
+                    try {
+                        node.setStatus(ChainNodeStatus.valueOf(s.toString()));
+                    } catch (IllegalArgumentException ignore) {
+                        // 快照里的未知状态值：保持 READY，由恢复执行自然收敛
+                    }
+                }
+            }
+        }
+        Object edgeStatuses = state.get("edgeStatuses");
+        if (edgeStatuses instanceof Map && edges != null) {
+            for (ChainEdge edge : edges) {
+                Object s = ((Map<String, Object>) edgeStatuses).get(edge.getId());
+                if (s != null) {
+                    try {
+                        edge.setStatus(ChainEdgeStatus.valueOf(s.toString()));
+                    } catch (IllegalArgumentException ignore) {
+                        // 同上：未知状态保持 READY
+                    }
+                }
+            }
+        }
+        Object infos = state.get("executeInfos");
+        if (infos instanceof List) {
+            for (Object item : (List<Object>) infos) {
+                if (!(item instanceof Map)) {
+                    continue;
+                }
+                Map<String, Object> m = (Map<String, Object>) item;
+                Object id = m.get("id");
+                if (id == null || executeInfoMap.containsKey(id)) {
+                    continue;
+                }
+                ChainNodeExecuteInfo info = new ChainNodeExecuteInfo();
+                info.setId(String.valueOf(id));
+                Object executeInfoId = m.get("executeInfoId");
+                info.setExecuteInfoId(executeInfoId != null ? executeInfoId.toString() : id + "_restore");
+                Object type = m.get("type");
+                if (type != null) {
+                    try {
+                        info.setType(NodeTypeEnum.valueOf(type.toString()));
+                    } catch (IllegalArgumentException ignore) {
+                        // 类型枚举对不上不阻断恢复
+                    }
+                }
+                Object status = m.get("status");
+                if (status != null) {
+                    try {
+                        info.setStatus(ChainNodeStatus.valueOf(status.toString()));
+                    } catch (IllegalArgumentException ignore) {
+                        // 同上
+                    }
+                }
+                info.setBranch(m.get("branch") != null ? m.get("branch").toString() : null);
+                info.setInputsResult(m.get("inputsResult") != null ? m.get("inputsResult").toString() : null);
+                info.setExecuteResult(m.get("executeResult") != null ? m.get("executeResult").toString() : null);
+                info.setOutputResult(m.get("outputResult") != null ? m.get("outputResult").toString() : null);
+                info.setException(m.get("exception") != null ? m.get("exception").toString() : null);
+                info.setTriggerTime(asLong(m.get("triggerTime")));
+                info.setStartTime(asLong(m.get("startTime")));
+                info.setEndTime(asLong(m.get("endTime")));
+                executeInfoMap.put(info.getId(), info);
+            }
+        }
+    }
+
+    private Long asLong(Object value) {
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        if (value instanceof String && !((String) value).isEmpty()) {
+            try {
+                return Long.parseLong((String) value);
+            } catch (NumberFormatException ignore) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** HITL：当前挂起节点（挂起态下有且仅有 suspendNodes 中的节点；无则 null）。 */
+    public ChainNode getSuspendedNode() {
+        if (suspendNodes.isEmpty()) {
+            return null;
+        }
+        return suspendNodes.values().iterator().next();
+    }
+
     public void reset() {
         // node
         this.memory.clear();
@@ -943,6 +1130,15 @@ public class Chain extends ChainNode {
                 // 停止进度更新
                 progressUpdateTask.cancel(false);
 
+                // HITL：挂起即结束本轮异步等待——状态保持 SUSPEND（不得被下面的
+                // 终态覆写），完成回调以无异常收尾，由执行器按 isSuspended() 分派
+                // 审批登记；恢复经 executeResumeAsync 从 suspendNodes 起跑。
+                if (chainStatus == ChainStatus.SUSPEND) {
+                    asyncExecutionCompleted = true;
+                    notifyExecutionComplete(null, null);
+                    return null;
+                }
+
                 // 检查执行结果
                 if (chainStatus == ChainStatus.FINISHED_ABNORMAL) {
                     Exception executionException = this.exception;
@@ -1041,6 +1237,13 @@ public class Chain extends ChainNode {
                         // 宽限耗尽仍有节点未终态：按旧语义退出，防悬挂
                         break;
                     }
+                }
+
+                // HITL：审批类节点挂起（节点 WAIT、后续不再派发）——轮询立即退出，
+                // 状态保持 SUSPEND 交由上层（执行器完成回调）登记审批；否则
+                // 挂起节点的 WAIT 会让 allCompleted 永远为 false，轮询死等。
+                if (chainStatus == ChainStatus.SUSPEND) {
+                    break;
                 }
 
                 Thread.sleep(50); // 短暂休眠避免CPU占用过高

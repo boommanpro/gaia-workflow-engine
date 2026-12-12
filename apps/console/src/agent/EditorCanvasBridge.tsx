@@ -4,6 +4,8 @@
  * 将其映射为 CanvasContext 注入到 agent 工具执行器
  */
 import { useEffect } from 'react';
+
+import { usePanelManager } from '@flowgram.ai/panel-manager-plugin';
 import {
   useClientContext,
   usePlaygroundTools,
@@ -14,13 +16,12 @@ import {
   type WorkflowLineEntity,
 } from '@flowgram.ai/free-layout-editor';
 import { FlowNodeFormData } from '@flowgram.ai/form-core';
-import { usePanelManager } from '@flowgram.ai/panel-manager-plugin';
 
-import { setCanvasContext, type CanvasContext } from './canvas-context';
-import { agentRunBridge } from './agent-run-bridge';
-import { useAgent } from './AgentContext';
-import { canvasSelectionStore, canvasSync } from '../document';
 import { serializeCanvasJSON } from '../utils/canvas-serialize';
+import { setCanvasContext, type CanvasContext } from './canvas-context';
+import { useAgent } from './AgentContext';
+import { agentRunBridge } from './agent-run-bridge';
+import { canvasSelectionStore, canvasSync } from '../document';
 
 /**
  * 深度合并节点 data：数组整体替换，对象递归合并，其余直接覆盖
@@ -30,11 +31,7 @@ function deepMergeNodeData(target: any, source: any): any {
   for (const key of Object.keys(source)) {
     if (Array.isArray(source[key])) {
       result[key] = source[key]; // arrays replaced wholesale
-    } else if (
-      source[key] &&
-      typeof source[key] === 'object' &&
-      !Array.isArray(source[key])
-    ) {
+    } else if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
       result[key] = deepMergeNodeData(result[key] || {}, source[key]);
     } else {
       result[key] = source[key];
@@ -50,12 +47,97 @@ function deepMergeNodeData(target: any, source: any): any {
  * 真正的编辑器要接；模板编辑这类「独立画布」不接 —— 否则改个模板会把
  * 工作区里的产物顶掉。
  */
-export const EditorCanvasBridge: React.FC<{ sync?: boolean }> = ({ sync = true }) => {
+export const EditorCanvasBridge: React.FC<{ sync?: boolean; onReady?: () => void }> = ({
+  sync = true,
+  onReady,
+}) => {
   const ctx = useClientContext();
   const tools = usePlaygroundTools();
   const linesManager = useService(WorkflowLinesManager);
   const panelManager = usePanelManager();
   const { injectCanvasInfo } = useAgent();
+
+  // 画布就绪信号（2026-12-12 白屏优化 v4）：编辑器页的 Thinking 遮罩据此收起。
+  // 判定链 = 画布显形（应用收敛 hideCanvas 结束）→ 节点尺寸就位 → 连线几何稳定
+  // （签名含 [data-line-id] svg path 真实矩形——包裹 DIV 恒 0×0，v3 前量错元素）→
+  // linesManager.forceUpdate() 强制重算连线（等效「鼠标划过」的自愈，验收实证）→
+  // 再确认一轮稳定 → 揭幕。rAF 驱动：面板被遮挡冻结时门控同步暂停（遮罩留着，
+  // 反正没人看见）；活跃帧上限 ≈15s 兜底防永久遮挡。
+  useEffect(() => {
+    if (!onReady) return;
+    let cancelled = false;
+    let raf = 0;
+    let lastSig: string | null = null;
+    let stableFrames = 0;
+    let activeFrames = 0;
+    let nudged = false;
+    const sample = () => {
+      if (cancelled) return;
+      activeFrames += 1;
+      try {
+        const container = document.querySelector('.demo-container');
+        const nodes = container
+          ? (Array.from(container.querySelectorAll('[data-node-id]')) as HTMLElement[])
+          : [];
+        const linePaths = container
+          ? (Array.from(container.querySelectorAll('[data-line-id] svg path')) as SVGPathElement[])
+          : [];
+        // 画布根显形标记：hideCanvas 在收敛前置 visibility:hidden
+        const root = container?.querySelector('[class*="gedit-playground"]') as HTMLElement | null;
+        const revealed = !root || root.style.visibility !== 'hidden';
+        let sig = `${container ? container.childElementCount : -1}:`;
+        let allSized = nodes.length > 0;
+        for (const el of nodes) {
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) allSized = false;
+          sig += `n${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(
+            r.height
+          )}|`;
+        }
+        for (const el of linePaths) {
+          const r = el.getBoundingClientRect();
+          sig += `p${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(
+            r.height
+          )}|`;
+        }
+        if (sig === lastSig) stableFrames += 1;
+        else {
+          stableFrames = 0;
+          lastSig = sig;
+        }
+        // 稳定 30 帧且尚未 nudge：强制重算连线一次，把「稳定地错」的中间态排掉
+        if (revealed && allSized && stableFrames >= 30 && !nudged) {
+          nudged = true;
+          stableFrames = 0;
+          try {
+            linesManager.forceUpdate();
+          } catch (e) {
+            /* forceUpdate 失败不阻断揭幕 */
+          }
+          raf = requestAnimationFrame(sample);
+          return;
+        }
+        if (revealed && allSized && nudged && stableFrames >= 20) {
+          onReady();
+          return;
+        }
+        if (activeFrames >= 900) {
+          // ≈15s 活跃帧兜底：宁可露出也要保证编辑器可用
+          onReady();
+          return;
+        }
+      } catch (e) {
+        onReady();
+        return;
+      }
+      raf = requestAnimationFrame(sample);
+    };
+    raf = requestAnimationFrame(sample);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 
   useEffect(() => {
     if (!ctx?.document) return;
@@ -92,7 +174,9 @@ export const EditorCanvasBridge: React.FC<{ sync?: boolean }> = ({ sync = true }
         if (!fromNode || !toNode) return;
 
         // 获取源节点的输出端口
-        const outputPorts = (fromNode as any).ports?.outputPorts as WorkflowPortEntity[] | undefined;
+        const outputPorts = (fromNode as any).ports?.outputPorts as
+          | WorkflowPortEntity[]
+          | undefined;
         if (!outputPorts || outputPorts.length === 0) return;
 
         // 如果指定了 sourcePortID，按 ID 查找；否则取第一个输出端口
@@ -229,60 +313,61 @@ export const EditorCanvasBridge: React.FC<{ sync?: boolean }> = ({ sync = true }
     // ---- 画布 ↔ store 双向同步 ----
     // 之前这条线根本没接：AI 在专家模式改的 DSL 到不了画布，画布上手动改的也回不到 store。
     // 接上之后，「画布是 headless DSL 的一个视图」这句话才真正成立。
-    if (sync) canvasSync.attach({
-      toJSON: () => serializeCanvasJSON(ctx) as any,
+    if (sync)
+      canvasSync.attach({
+        toJSON: () => serializeCanvasJSON(ctx) as any,
 
-      createNode: (node) => {
-        // 必须带上原始 id，否则增量补丁下一轮就对不上了
-        ctx.document.createWorkflowNodeByType(
-          node.type,
-          node.meta?.position,
-          { id: node.id, data: node.data || {} } as any,
-          node.parentId
-        );
-      },
+        createNode: (node) => {
+          // 必须带上原始 id，否则增量补丁下一轮就对不上了
+          ctx.document.createWorkflowNodeByType(
+            node.type,
+            node.meta?.position,
+            { id: node.id, data: node.data || {} } as any,
+            node.parentId
+          );
+        },
 
-      updateNode: (id, data) => {
-        canvasContext.updateNodeData(id, data);
-      },
+        updateNode: (id, data) => {
+          canvasContext.updateNodeData(id, data);
+        },
 
-      deleteNode: (id) => {
-        const target = ctx.document.getNode(id);
-        if (target && ctx.document.canRemove(target)) target.dispose();
-      },
+        deleteNode: (id) => {
+          const target = ctx.document.getNode(id);
+          if (target && ctx.document.canRemove(target)) target.dispose();
+        },
 
-      addEdge: (edge) => {
-        canvasContext.addLine(edge);
-      },
+        addEdge: (edge) => {
+          canvasContext.addLine(edge);
+        },
 
-      removeEdge: (edge) => {
-        canvasContext.removeLine(edge.sourceNodeID, edge.targetNodeID);
-      },
+        removeEdge: (edge) => {
+          canvasContext.removeLine(edge.sourceNodeID, edge.targetNodeID);
+        },
 
-      replaceAll: (dsl) => {
-        ctx.document.clear();
-        ctx.document.fromJSON({ nodes: dsl.nodes, edges: dsl.edges } as any);
-      },
+        replaceAll: (dsl) => {
+          ctx.document.clear();
+          ctx.document.fromJSON({ nodes: dsl.nodes, edges: dsl.edges } as any);
+        },
 
-      fitView: () => {
-        // 数据推送后的视野收敛必须瞬时（easing=false）：canvas-sync 在挂载/对账/
-        // AI 推送时都会走到这里，带动画的 fitView 会与用户正在进行的缩放叠加，
-        // 表现为「画布慢慢漂移回全图」（2026-10-26 放大后漂移）。
-        void tools.fitView(false);
-      },
+        fitView: () => {
+          // 数据推送后的视野收敛必须瞬时（easing=false）：canvas-sync 在挂载/对账/
+          // AI 推送时都会走到这里，带动画的 fitView 会与用户正在进行的缩放叠加，
+          // 表现为「画布慢慢漂移回全图」（2026-10-26 放大后漂移）。
+          void tools.fitView(false);
+        },
 
-      selectNode: (id) => {
-        const entity = ctx.document.getNode(id);
-        if (entity) ctx.selection.selection = [entity];
-      },
+        selectNode: (id) => {
+          const entity = ctx.document.getNode(id);
+          if (entity) ctx.selection.selection = [entity];
+        },
 
-      highlightNodes: (ids) => {
-        const entities = ids
-          .map((id) => ctx.document.getNode(id))
-          .filter((n): n is WorkflowNodeEntity => !!n);
-        if (entities.length > 0) ctx.selection.selection = entities;
-      },
-    });
+        highlightNodes: (ids) => {
+          const entities = ids
+            .map((id) => ctx.document.getNode(id))
+            .filter((n): n is WorkflowNodeEntity => !!n);
+          if (entities.length > 0) ctx.selection.selection = entities;
+        },
+      });
 
     // ---- 选中节点 → 外部可订阅状态（供 Copilot 做上下文引用） ----
     const pushSelection = () => {

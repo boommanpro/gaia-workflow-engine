@@ -8,7 +8,9 @@
 |---|---|---|
 | [在线体验](https://boommanpro.github.io/gaia-workflow-engine/) | 零安装，先逛逛 | 10 秒 |
 | macOS 桌面版 | 个人电脑长期使用 | 约 5 分钟 |
-| Docker Compose | 服务器部署、团队共用 | 约 10 分钟 |
+| 官方镜像（compose.cloud） | 服务器部署、团队共用（零本地构建） | 约 3 分钟 |
+| 一键平台（Render / Fly / Railway） | 云端部署，免自己装 Docker | 约 5 分钟 |
+| Docker Compose（本地构建） | 定制/离线环境、镜像发布前的自验 | 约 10 分钟 |
 | 源码运行 | 二次开发 | 需 JDK 21+ / Node 18+ |
 
 > 无论哪种方式，跑通 AI 建流的最后一步相同：在 **管理 → 配置 → 模型配置** 填写一个 OpenAI 兼容端点（API Host / API Key / 模型名），保存即时生效，无需重启。默认执行引擎为内置 AgentScope，也可在配置页切换为火山方舟 Managed Agents。
@@ -33,6 +35,17 @@ docker compose up --build -d
 ```
 
 打开 <http://localhost:8080> 即用（健康检查 `/api/health`）。数据持久化在命名 volume 中，`docker compose down` 不会丢失。
+
+### 官方镜像 / 一键部署（零本地构建）
+
+```bash
+cp .env.example .env          # 公网部署按文件内注释配置安全面（登录 + 实例 Key + CORS）
+docker compose -f compose.cloud.yaml up -d
+```
+
+拉取 `ghcr.io/boommanpro/gaia-api` / `gaia-web` 多架构官方镜像（push tag `v*` 时 CI 自动发布，
+见 `.github/workflows/release-images.yml`）；版本固定用 `.env` 中 `GAIA_VERSION=v1.3.0`。
+一键平台模板（Render Blueprint / Fly / Railway 步骤）见 [deploy-templates/](./deploy-templates/README.md)。
 
 <details>
 <summary>Docker 运维速查</summary>

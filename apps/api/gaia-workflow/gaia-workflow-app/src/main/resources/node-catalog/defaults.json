@@ -104,6 +104,31 @@
       "properties": {}
     }
   },
+  "approval": {
+    "title": "Approval",
+    "prompt": "",
+    "contentRef": "",
+    "timeoutSeconds": 0,
+    "timeoutPolicy": "auto_pass",
+    "allowEditInput": false,
+    "outputs": {
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        },
+        "comment": {
+          "type": "string"
+        },
+        "editedInput": {
+          "type": "string"
+        },
+        "decisionSource": {
+          "type": "string"
+        }
+      }
+    }
+  },
   "loop": {
     "title": "Loop",
     "loopOutputs": {},

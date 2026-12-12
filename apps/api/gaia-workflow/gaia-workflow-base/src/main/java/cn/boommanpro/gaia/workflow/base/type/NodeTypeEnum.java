@@ -25,7 +25,8 @@ public enum NodeTypeEnum  {
     BLOCK_END("block-end", "块结束节点"),
     CONTINUE("continue", "继续节点"),
     BREAK("break", "中断节点"),
-    WORKFLOW("workflow", "工作流节点")
+    WORKFLOW("workflow", "工作流节点"),
+    APPROVAL("approval", "审批节点（HITL：AI 干活、人拍板——运行挂起等待人工批复后续跑）")
 
     ;
 

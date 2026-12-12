@@ -1,0 +1,38 @@
+# Render Blueprint（2026-12-12-cloud-deploy C1）
+# 用法：Render 控制台 → New → Blueprint → 选择本仓库；或 push 本文件到你的 fork。
+# 说明：api 用官方 ghcr 镜像 + 1GB 持久盘（数据在你自己的盘上）；web 静态入口反代 api。
+# 首次部署后在 api 服务环境变量里配置 GAIA_AUTH_ENABLED=true / GAIA_API_KEY（公网必填）。
+
+services:
+  - type: web
+    name: gaia-api
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: false
+    image:
+      url: ghcr.io/boommanpro/gaia-api:latest
+    disk:
+      name: gaia-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: GAIA_AUTH_ENABLED
+        value: "false" # 公网部署改为 true 并补 GAIA_ADMIN_USER/GAIA_ADMIN_PASSWORD
+      - key: GAIA_API_KEY
+        sync: false
+      - key: GAIA_MCP_PUBLIC_URL
+        sync: false
+      - key: GAIA_LLM_API_KEY
+        sync: false
+
+  - type: web
+    name: gaia-web
+    runtime: docker
+    plan: starter
+    autoDeploy: false
+    image:
+      url: ghcr.io/boommanpro/gaia-web:latest
+    envVars:
+      - key: GAIA_API_URL
+        value: http://gaia-api:48080

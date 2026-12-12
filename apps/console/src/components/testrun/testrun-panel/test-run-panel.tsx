@@ -9,12 +9,13 @@ import classnames from 'classnames';
 import { WorkflowInputs, WorkflowOutputs } from '@flowgram.ai/runtime-interface';
 import { type PanelFactory, usePanelManager } from '@flowgram.ai/panel-manager-plugin';
 import { useService } from '@flowgram.ai/free-layout-editor';
-import { Button, Switch } from '@douyinfe/semi-ui';
+import { Button, Input, Switch, TextArea } from '@douyinfe/semi-ui';
 import { IconClose, IconPlay, IconSpin } from '@douyinfe/semi-icons';
 
 import { TestRunJsonInput } from '../testrun-json-input';
 import { TestRunForm } from '../testrun-form';
 import { NodeStatusGroup } from '../node-status-bar/group';
+import { workflowApi, type ApprovalPendingItem } from '../../../services/workflow-api';
 import { itemText, type TestRunErrorItem } from '../../../plugins/runtime-plugin/validation-errors';
 import { WorkflowRuntimeService } from '../../../plugins/runtime-plugin/runtime-service';
 import { useLanguage, t } from '../../../i18n';
@@ -103,6 +104,100 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
     setRunning(false);
     panelManager.close(testRunPanelFactory.key);
   };
+
+  // HITL（2026-12-12 审批节点）：运行挂在审批节点时，按当前任务匹配待审批项并出审批卡
+  const [approval, setApproval] = useState<ApprovalPendingItem>();
+  const [deciding, setDeciding] = useState(false);
+  const [approvalComment, setApprovalComment] = useState('');
+  const [approvalEdited, setApprovalEdited] = useState('');
+
+  useEffect(() => {
+    if (!isRunning) {
+      setApproval(undefined);
+      return;
+    }
+    let cancelled = false;
+    const poll = async () => {
+      const taskId = runtimeService.currentTaskId;
+      if (!taskId) return;
+      try {
+        const res = await workflowApi.approvalPending();
+        if (cancelled) return;
+        const matched = (res.items || []).find((item) => item.taskId === taskId);
+        setApproval(matched);
+        if (!matched) {
+          setApprovalComment('');
+          setApprovalEdited('');
+        }
+      } catch (e) {
+        // 审批面轮询失败不打断运行轮询（report 通道照常）
+      }
+    };
+    void poll();
+    const timer = setInterval(poll, 1500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [isRunning, runtimeService]);
+
+  const onDecide = async (decision: 'approve' | 'reject') => {
+    if (!approval || deciding) return;
+    setDeciding(true);
+    try {
+      const res = await workflowApi.approvalDecide(approval.approvalId, {
+        decision,
+        comment: approvalComment || undefined,
+        editedInput: approval.allowEditInput && approvalEdited ? approvalEdited : undefined,
+      });
+      setApproval(undefined);
+      setApprovalComment('');
+      setApprovalEdited('');
+      // 续跑是新任务（新 run 行）：切换跟踪的 taskId，面板继续轮询直到终态
+      if (res.resumedTaskId) {
+        runtimeService.adoptResumedTask(res.resumedTaskId);
+      }
+    } catch (e) {
+      setErrors([(e as Error)?.message || '审批提交失败']);
+    } finally {
+      setDeciding(false);
+    }
+  };
+
+  const renderApproval = (item: ApprovalPendingItem) => (
+    <div className={styles['testrun-panel-approval']}>
+      <div className={styles['approval-badge']}>{t('approval.waitingBadge')}</div>
+      <div className={styles['approval-title']}>{item.title || t('approval.defaultTitle')}</div>
+      {item.prompt ? <div className={styles['approval-prompt']}>{item.prompt}</div> : null}
+      {item.content?.content ? (
+        <div className={styles['approval-content']}>{item.content.content}</div>
+      ) : null}
+      {item.allowEditInput ? (
+        <TextArea
+          value={approvalEdited}
+          onChange={(v) => setApprovalEdited(v)}
+          maxCount={2000}
+          rows={2}
+          placeholder={t('approval.editedPlaceholder')}
+          style={{ marginTop: 8 }}
+        />
+      ) : null}
+      <Input
+        value={approvalComment}
+        onChange={(v) => setApprovalComment(v)}
+        placeholder={t('approval.commentPlaceholder')}
+        style={{ marginTop: 8 }}
+      />
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10 }}>
+        <Button size="small" type="danger" loading={deciding} onClick={() => onDecide('reject')}>
+          {t('approval.reject')}
+        </Button>
+        <Button size="small" theme="solid" loading={deciding} onClick={() => onDecide('approve')}>
+          {t('approval.approve')}
+        </Button>
+      </div>
+    </div>
+  );
 
   const renderRunning = (
     <div className={styles['testrun-panel-running']}>
@@ -241,7 +336,7 @@ export const TestRunSidePanel: FC<TestRunSidePanelProps> = () => {
         />
       </div>
       <div className={styles['testrun-panel-content']}>
-        {isRunning ? renderRunning : renderForm}
+        {isRunning ? (approval ? renderApproval(approval) : renderRunning) : renderForm}
         {!isRunning && canceled ? (
           // 审计 A7：取消的运行如实显示「已取消」，不再出现成功/伪错
           <div className={styles['warning-list']}>

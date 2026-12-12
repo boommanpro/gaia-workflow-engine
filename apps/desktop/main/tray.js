@@ -36,6 +36,7 @@ const buildTemplateImage = (pngPath) => {
  * @param {string} iconPngPath 模板图 png 路径（asar 内亦可）
  * @param {object} handlers
  * @param {() => void} handlers.onOpenMain 打开主窗口
+ * @param {() => void} handlers.onOpenChat 打开对话应用（/app）
  * @param {() => void} handlers.onQuit 退出应用
  * @param {() => string} handlers.backendLabel 后端状态文案（如「运行中 · 端口 48080」）
  * @param {() => boolean} handlers.getAutoLaunch 当前开机自启状态
@@ -50,6 +51,7 @@ const createTray = (iconPngPath, handlers) => {
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: '打开主窗口', click: handlers.onOpenMain },
+        { label: '对话', click: handlers.onOpenChat },
         { label: `后端：${handlers.backendLabel()}`, enabled: false },
         { type: 'separator' },
         {

@@ -91,6 +91,14 @@ public class GaiaWorkflowApiInvokeController {
             r.put("message", "执行成功");
             r.put("executionId", executionId);
             return r;
+        } catch (cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException e) {
+            // 2026-12-12 HITL：同步 API 调用遇审批节点——409 + 结构化 code，指引异步触发
+            recordLog(workflowCode, version.getVersionNumber(), executionId, startTime, inputs, null,
+                    e.getMessage(), "FAILED", api.getApiPath(), maskPrefix(api.getApiKey()), null);
+            Map<String, Object> r2 = fail(409, e.getMessage());
+            r2.put("errorCode", cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException.CODE);
+            r2.put("nodeId", e.getNodeId());
+            return r2;
         } catch (Exception e) {
             recordLog(workflowCode, version.getVersionNumber(), executionId, startTime, inputs, null,
                     e.getMessage(), "FAILED", api.getApiPath(), maskPrefix(api.getApiKey()), null);

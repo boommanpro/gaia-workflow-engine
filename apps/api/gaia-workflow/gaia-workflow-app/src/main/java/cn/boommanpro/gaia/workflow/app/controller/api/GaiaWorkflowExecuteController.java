@@ -110,6 +110,15 @@ public class GaiaWorkflowExecuteController {
             result.put("data", executionResult);
             result.put("message", "执行成功");
             return result;
+        } catch (cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException e) {
+            // 2026-12-12 HITL：同步执行遇审批节点，返回结构化错误（不阻塞等待）
+            recordWorkflowLog(workflowCode, workflowVersion.getVersionNumber(), executionId, startTime, inputs, null, e.getMessage(), "FAILED");
+            Map<String, Object> result = new HashMap<>();
+            result.put("success", false);
+            result.put("code", cn.boommanpro.gaia.workflow.app.exception.WorkflowApprovalRequiredException.CODE);
+            result.put("nodeId", e.getNodeId());
+            result.put("message", e.getMessage());
+            return result;
         } catch (Exception e) {
             // 记录失败日志
             recordWorkflowLog(workflowCode, workflowVersion.getVersionNumber(), executionId, startTime, inputs, null, e.getMessage(), "FAILED");

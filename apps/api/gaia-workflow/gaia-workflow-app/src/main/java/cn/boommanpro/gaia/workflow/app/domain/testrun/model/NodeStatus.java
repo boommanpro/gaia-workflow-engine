@@ -33,6 +33,11 @@ public enum NodeStatus {
     CANCELED("canceled"),
 
     /**
+     * 等待审批（2026-12-12 HITL：审批节点挂起，运行未终止，决策后续跑）
+     */
+    WAITING_APPROVAL("waiting_approval"),
+
+    /**
      * 成功
      */
     SUCCESS("success"),

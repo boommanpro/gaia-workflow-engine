@@ -188,3 +188,51 @@
     width: 100%;
   }
 }
+
+
+/* HITL 审批卡（2026-12-12 审批节点提案）：运行挂在审批节点时出现在试跑面板 */
+.testrun-panel-approval {
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--g-warn, #9a6700);
+  border-radius: 10px;
+  background: var(--g-warn-soft, #fdf6e3);
+}
+
+.approval-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--g-warn, #9a6700);
+  color: #fff;
+  margin-bottom: 8px;
+}
+
+.approval-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--g-text, #0d0d0d);
+}
+
+.approval-prompt {
+  font-size: 12px;
+  color: var(--g-text-sub, #5d5d5d);
+  margin-top: 4px;
+  line-height: 1.6;
+}
+
+.approval-content {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--g-line, #ececec);
+  border-radius: 8px;
+  background: var(--g-bg, #fff);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--g-text-body, #303030);
+  max-height: 140px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}

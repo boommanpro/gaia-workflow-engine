@@ -443,3 +443,35 @@ CREATE TABLE IF NOT EXISTS workflow_schedule (
     updated_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_workflow_schedule_due ON workflow_schedule(status, next_fire_time);
+
+-- ====================================================================
+-- HITL 审批（2026-12-12 审批节点提案）：AI 干活、人拍板。
+-- 审批节点执行时运行挂起（workflow_node_run 节点置 wait，运行以独立行落
+-- waiting_approval 终态留痕），本表登记待审批项；决策后续跑产生新的 run 行。
+-- 链状态快照（paused_context_json，Chain.captureState 产物）+ 版本锁定 schema
+-- 集中在本表 = 一行即一个自足的恢复单元（跨重启可恢复，不依赖内存任务）。
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS workflow_approval (
+    id VARCHAR(36) PRIMARY KEY,
+    task_id VARCHAR(64) NOT NULL,
+    node_id VARCHAR(64) NOT NULL,
+    workflow_code VARCHAR(64),
+    title VARCHAR(128),
+    prompt TEXT,
+    content_json TEXT,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    decision_comment TEXT,
+    edited_input TEXT,
+    decision_source VARCHAR(16),
+    allow_edit_input TINYINT DEFAULT 0,
+    timeout_seconds BIGINT DEFAULT 0,
+    timeout_policy VARCHAR(16) DEFAULT 'auto_pass',
+    expires_at TEXT,
+    schema_json TEXT,
+    paused_context_json TEXT,
+    decided_at TEXT,
+    resumed_run_task_id VARCHAR(64),
+    created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_workflow_approval_pending ON workflow_approval(status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_workflow_approval_task ON workflow_approval(task_id);

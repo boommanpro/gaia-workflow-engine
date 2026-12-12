@@ -51,14 +51,18 @@ public class ThreadPoolAsyncWorkflowExecutor implements AsyncWorkflowExecutor, A
     private final TaskRepository taskRepository;
     /** 运行历史落库（第一档 B）：替代此前反射调用不存在的 testCallLogRecorderImpl 的死代码 */
     private final cn.boommanpro.gaia.workflow.app.service.WorkflowRunHistoryService runHistoryService;
+    /** HITL：挂起事件发布（审批登记在 WorkflowApprovalService 监听，避免 executor↔service 循环依赖） */
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
     private ApplicationContext applicationContext;
 
     @Autowired
     public ThreadPoolAsyncWorkflowExecutor(
             TaskRepository taskRepository,
-            cn.boommanpro.gaia.workflow.app.service.WorkflowRunHistoryService runHistoryService) {
+            cn.boommanpro.gaia.workflow.app.service.WorkflowRunHistoryService runHistoryService,
+            org.springframework.context.ApplicationEventPublisher eventPublisher) {
         this.taskRepository = taskRepository;
         this.runHistoryService = runHistoryService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -99,52 +103,86 @@ public class ThreadPoolAsyncWorkflowExecutor implements AsyncWorkflowExecutor, A
                 GaiaWorkflow workflow = new GaiaWorkflow(input.getSchema());
                 // 供 cancelTask 发起协作式取消（transient 引用，不序列化）
                 taskInfo.setWorkflowRef(workflow);
-
-                ChainExecutionListener listener = new ChainExecutionListener() {
-                    @Override
-                    public void onNodeStatusChanged(String chainId, String nodeId, ChainNodeExecuteInfo executeInfo) {
-                        try {
-                            updateNodeStatus(taskId, taskInfo, nodeId, executeInfo);
-                        } catch (Exception e) {
-                            logger.warn("更新节点状态失败, taskId: {}, nodeId: {}", taskId, nodeId, e);
-                        }
-                    }
-
-                    @Override
-                    public void onProgressUpdate(String chainId, Map<String, ChainNodeExecuteInfo> executeInfoMap,
-                                                 int completedNodes, int totalNodes) {
-                        // 简化实现，不处理进度更新
-                    }
-
-                    @Override
-                    public void onExecutionComplete(String chainId, Map<String, Object> result, Exception exception) {
-                        try {
-                            handleExecutionComplete(taskId, taskInfo, workflow, input, result, exception, startTime);
-                        } catch (Exception e) {
-                            logger.error("处理工作流完成回调失败, taskId: {}", taskId, e);
-                        }
-                    }
-                };
-                // 添加监听器
-                workflow.addListener(listener);
-
-                // 异步执行工作流
-                workflow.runAsync(input.getInputs())
-                        .whenComplete((result, throwable) -> {
-                            try {
-                                // 确保资源被清理
-                                workflow.removeListener(listener);
-                                workflow.shutdownAsyncExecution();
-                            } catch (Exception e) {
-                                logger.warn("清理工作流资源失败, taskId: {}", taskId, e);
-                            }
-                        });
+                dispatch(taskId, taskInfo, input, workflow, startTime,
+                        () -> workflow.runAsync(input.getInputs()));
 
             } catch (Exception e) {
                 logger.error("异步执行工作流失败", e);
                 // 处理执行异常（携带原始 input：定时任务的 channel/scheduleId 不在早失败路径丢失）
                 processExecutionException(taskId, taskInfo, input, e);
                 taskRepository.updateTask(taskId, taskInfo);
+            }
+        });
+    }
+
+    /**
+     * HITL（2026-12-12 审批节点）：从挂起节点续跑。
+     * 恢复链状态（pausedState）后，从挂起节点起跑——决策经 input.inputs 注入 memory，
+     * 节点二次执行返回真实输出并派发下游。完成回调与首次运行共用（含再次挂起：
+     * 下游还有审批节点时同样走 SUSPEND 分支）。
+     */
+    @Override
+    public void executeResumeAsync(String taskId, TaskInfo taskInfo, TaskRunInput input,
+                                   String resumeNodeId, Map<String, Object> pausedState) {
+        executorService.submit(() -> {
+            try {
+                updateTaskStatus(taskId, taskInfo, NodeStatus.PROCESSING);
+
+                long startTime = System.currentTimeMillis();
+                GaiaWorkflow workflow = new GaiaWorkflow(input.getSchema());
+                taskInfo.setWorkflowRef(workflow);
+                if (pausedState != null && !pausedState.isEmpty()) {
+                    workflow.restoreState(pausedState);
+                }
+                dispatch(taskId, taskInfo, input, workflow, startTime,
+                        () -> workflow.resumeFromAsync(resumeNodeId, input.getInputs()));
+
+            } catch (Exception e) {
+                logger.error("审批恢复续跑失败, taskId: {}, resumeNode: {}", taskId, resumeNodeId, e);
+                processExecutionException(taskId, taskInfo, input, e);
+                taskRepository.updateTask(taskId, taskInfo);
+            }
+        });
+    }
+
+    /** 首跑与恢复续跑的公共派发：监听器装配 + run + 资源清理。 */
+    private void dispatch(String taskId, TaskInfo taskInfo, TaskRunInput input, GaiaWorkflow workflow,
+                          long startTime, java.util.function.Supplier<java.util.concurrent.CompletableFuture<Map<String, Object>>> run) {
+        ChainExecutionListener listener = new ChainExecutionListener() {
+            @Override
+            public void onNodeStatusChanged(String chainId, String nodeId, ChainNodeExecuteInfo executeInfo) {
+                try {
+                    updateNodeStatus(taskId, taskInfo, nodeId, executeInfo);
+                } catch (Exception e) {
+                    logger.warn("更新节点状态失败, taskId: {}, nodeId: {}", taskId, nodeId, e);
+                }
+            }
+
+            @Override
+            public void onProgressUpdate(String chainId, Map<String, ChainNodeExecuteInfo> executeInfoMap,
+                                         int completedNodes, int totalNodes) {
+                // 简化实现，不处理进度更新
+            }
+
+            @Override
+            public void onExecutionComplete(String chainId, Map<String, Object> result, Exception exception) {
+                try {
+                    handleExecutionComplete(taskId, taskInfo, workflow, input, result, exception, startTime);
+                } catch (Exception e) {
+                    logger.error("处理工作流完成回调失败, taskId: {}", taskId, e);
+                }
+            }
+        };
+        // 添加监听器
+        workflow.addListener(listener);
+
+        run.get().whenComplete((result, throwable) -> {
+            try {
+                // 确保资源被清理
+                workflow.removeListener(listener);
+                workflow.shutdownAsyncExecution();
+            } catch (Exception e) {
+                logger.warn("清理工作流资源失败, taskId: {}", taskId, e);
             }
         });
     }
@@ -544,6 +582,18 @@ public class ThreadPoolAsyncWorkflowExecutor implements AsyncWorkflowExecutor, A
 
             // 处理节点执行报告
             processNodeReports(taskId, taskInfo, workflow);
+
+            // HITL：审批挂起——运行未终止（terminated=false，前端轮询继续），状态
+            // waiting_approval；链状态快照与审批登记由 WorkflowApprovalService 监听
+            // WorkflowSuspendedEvent 完成（executor 不直接依赖审批服务，避免循环依赖）。
+            if (workflow != null && workflow.isSuspended()) {
+                taskInfo.getWorkflowStatus().setStatus(NodeStatus.WAITING_APPROVAL.getValue());
+                taskInfo.getWorkflowStatus().setTerminated(false);
+                taskRepository.updateTask(taskId, taskInfo);
+                eventPublisher.publishEvent(new cn.boommanpro.gaia.workflow.app.event.WorkflowSuspendedEvent(
+                        taskId, taskInfo, workflow, input));
+                return;
+            }
 
             // 根据是否有异常设置工作流状态
             if (workflow != null && workflow.isCancelRequested()) {

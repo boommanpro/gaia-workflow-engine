@@ -18,29 +18,17 @@ import java.util.Map;
  * 加列只能靠 ALTER TABLE，而 SQLite 的 ADD COLUMN 不支持 IF NOT EXISTS，直接写进
  * schema.sql 会在第二次启动时因重复列报错。这里用 PRAGMA table_info 探测后补列，
  * 幂等可重复执行。新列同时登记进 schema.sql（新库）与这里的清单（存量库）。
+ *
+ * <p>2026-12-12-pg-persistence：REQUIRED_COLUMNS 提升为共享常量
+ * {@link MigrationColumns}；PG 路径见 {@link PostgresColumnMigrator}
+ * （ADD COLUMN IF NOT EXISTS 原生幂等）。本类仅在 gaia.db.type=sqlite（默认）装配。</p>
  */
 @Slf4j
 @Component
 @Order(0)
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+    name = "gaia.datasource.type", havingValue = "sqlite", matchIfMissing = true)
 public class SqliteColumnMigrator implements ApplicationRunner {
-
-    /** 存量库需要补齐的列：表 → (列名 → 列类型)。与 schema.sql 保持同型。 */
-    private static final Map<String, Map<String, String>> REQUIRED_COLUMNS = new LinkedHashMap<>();
-
-    static {
-        REQUIRED_COLUMNS.put("gaia_workflow_version", new LinkedHashMap<>() {{
-            put("source_session", "VARCHAR(64)");
-        }});
-        // 定时任务运行记录归属（workflow_run.schedule_id → workflow_schedule.id）
-        REQUIRED_COLUMNS.put("workflow_run", new LinkedHashMap<>() {{
-            put("schedule_id", "BIGINT");
-        }});
-        // 模板中心（2026-12-12 提案）：分类 + 来源（user/imported；内置模板不入库）
-        REQUIRED_COLUMNS.put("gaia_workflow_template", new LinkedHashMap<>() {{
-            put("category", "VARCHAR(32)");
-            put("source", "VARCHAR(16) DEFAULT 'user'");
-        }});
-    }
 
     private final DataSource dataSource;
 
@@ -51,7 +39,7 @@ public class SqliteColumnMigrator implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) throws Exception {
         try (Connection conn = dataSource.getConnection()) {
-            for (Map.Entry<String, Map<String, String>> table : REQUIRED_COLUMNS.entrySet()) {
+            for (Map.Entry<String, Map<String, String>> table : MigrationColumns.REQUIRED_COLUMNS.entrySet()) {
                 for (Map.Entry<String, String> column : table.getValue().entrySet()) {
                     addColumnIfMissing(conn, table.getKey(), column.getKey(), column.getValue());
                 }

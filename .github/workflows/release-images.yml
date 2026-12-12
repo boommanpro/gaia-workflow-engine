@@ -1,0 +1,89 @@
+name: Release images (ghcr)
+
+# 云分发（2026-12-12-cloud-deploy）：tag 触发，多架构镜像推 ghcr，
+# 与 release-desktop.yml 同 tag 并行、互不依赖。
+# latest 只随本次构建成功一起推送（同一 buildx 调用双 tag），不会指向失败的构建。
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to build (e.g. v1.3.0)"
+        required: true
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: ${{ github.repository_owner }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  api:
+    name: gaia-api image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/gaia-workflow/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/gaia-api:${{ inputs.tag || github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/gaia-api:latest
+          cache-from: type=gha,scope=gaia-api
+          cache-to: type=gha,scope=gaia-api,mode=max
+
+  web:
+    name: gaia-web image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: docker/setup-qemu-action@v3
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/console/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          # 与 nginx 反代路径一致；Compose 部署从站点根伺服（见 Dockerfile 注释）
+          build-args: |
+            REACT_APP_API_BASE_URL=/api
+            ASSET_PREFIX=/
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/gaia-web:${{ inputs.tag || github.ref_name }}
+            ${{ env.REGISTRY }}/${{ env.OWNER }}/gaia-web:latest
+          cache-from: type=gha,scope=gaia-web
+          cache-to: type=gha,scope=gaia-web,mode=max

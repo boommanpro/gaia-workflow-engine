@@ -37,6 +37,7 @@ import {
   versionContentKey,
 } from './document';
 import { DemoTools } from './components/tools';
+import { ThinkingLoader } from './components/thinking-loader';
 import { appConfirm } from './components/safe-modal';
 import { RunReplayBanner } from './components/run-history/replay-banner';
 import { NodePaletteRail } from './components/node-palette-rail';
@@ -346,6 +347,10 @@ export const Editor = () => {
     }
 
     setLoading(true);
+    // 2026-12-12 加速：版本列表与主链并行拉（原兜底路径会串行重拉一次，
+    // 白屏时间多一个往返）；失败静默（列表为空仅影响版本下拉）
+    const versionsPromise = workflowApi.listVersions(workflowCode).catch(() => []);
+    void versionsPromise.then((vList) => setVersions(vList || []));
     workflowApi
       .getWorkflowByCode(workflowCode)
       .then(async (workflow) => {
@@ -370,7 +375,7 @@ export const Editor = () => {
 
         if (!versionData) {
           try {
-            const versions = await workflowApi.listVersions(workflowCode);
+            const versions = await versionsPromise;
             if (versions && versions.length > 0) {
               versionData = versions.find((v: any) => v.isCurrent === 1) || versions[0];
             }
@@ -401,8 +406,7 @@ export const Editor = () => {
         // 不会触发渲染层（实体事件在 lock 期被吞），重挂是唯一可靠的首灌路径
         setRemountKey((k) => k + 1);
 
-        // Load version list
-        loadVersions(workflowCode);
+        // 版本列表已随主链并行拉取（versionsPromise），此处不再串行重拉
       })
       .catch(() => setLoading(false));
   }, [workflowCode, loadVersions, adoptIntoStore]);
@@ -517,6 +521,14 @@ export const Editor = () => {
   );
 
   const prefs = useEditorPrefs();
+  // 2026-12-12 白屏优化（v4）：遮罩只由 EditorCanvasBridge 的 onReady 收起——
+  // 判定链（画布显形 → 节点就位 → 连线几何稳定 → forceUpdate 重算连线 → 再确认）
+  // 全部在桥接层完成，见 EditorCanvasBridge 注释。这里不再有任何时间兜底：
+  // 时间兜底正是 v1/v2/v3 三次复现的共同根源（重挂/渲染冻结期被强揭）。
+  // 唯一保险 = 桥接层内部的活跃帧上限（≈15s，rAF 冻结期不计入）。
+  const [canvasBooting, setCanvasBooting] = useState(true);
+  const onCanvasReady = useCallback(() => setCanvasBooting(false), []);
+
   // 画布背景（点阵/无）是构建期插件参数：变更时并入 remount key 生效（罕见操作，可接受重建）
   const editorProps = {
     ...useEditorProps(workflowData, nodeRegistries),
@@ -563,13 +575,8 @@ export const Editor = () => {
   }, [backTo, navigate]);
 
   if (loading) {
-    return (
-      <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
-      >
-        <div style={{ fontSize: '18px', color: '#666' }}>{t('editor.loadingWorkflow')}</div>
-      </div>
-    );
+    // 2026-12-12：Thinking 加载态（颜色与底色同源，明暗自适应），替代白底灰字
+    return <ThinkingLoader text={t('editor.loadingWorkflow')} />;
   }
 
   // 草稿模式若已被 AI 落版，就用真实编码去操作版本，避免进了专家模式却存不下来
@@ -593,7 +600,7 @@ export const Editor = () => {
         <FreeLayoutEditorProvider {...editorProps} key={`${remountKey}-${prefs.canvasBg}`}>
           {/* 直接子节点显式 key：flowgram 内部会把 children 拼进数组，缺 key 会报
               React key 警告（审计 console 清零） */}
-          <EditorCanvasBridge key="canvas-bridge" />
+          <EditorCanvasBridge key="canvas-bridge" onReady={onCanvasReady} />
           <EditorHeader
             key="header"
             workflowCode={effectiveCode}
@@ -617,6 +624,20 @@ export const Editor = () => {
             <DemoTools hideSave testWorkflowCode={effectiveCode} />
           </div>
         </FreeLayoutEditorProvider>
+        {/* 画布启动遮罩（2026-12-12 白屏优化二修）：盖住「数据拉取 + 多次管线重挂 + 布局收敛」
+            的完整 churn 窗口，由全画布几何稳定门控收起（见 canvasBooting 定义处注释） */}
+        {canvasBooting ? (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              zIndex: 200,
+              background: 'var(--g-bg-app)',
+            }}
+          >
+            <ThinkingLoader text={t('editor.loadingWorkflow')} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -1249,6 +1270,10 @@ export const TemplateEditor = () => {
   const [templateData, setTemplateData] = useState<any>(initialData);
   const [templateInfo, setTemplateInfo] = useState<GaiaWorkflowTemplate | null>(null);
   const [loading, setLoading] = useState(!!templateCode);
+  // 2026-12-12 白屏优化（v4）：与 Editor 同款——遮罩只由桥接层 onReady 收起，
+  // 判定链（显形 → 节点就位 → 连线稳定 → forceUpdate → 再确认）在 EditorCanvasBridge 内
+  const [canvasBooting, setCanvasBooting] = useState(true);
+  const onCanvasReady = useCallback(() => setCanvasBooting(false), []);
 
   useEffect(() => {
     if (!templateCode) return;
@@ -1283,31 +1308,48 @@ export const TemplateEditor = () => {
   useDocumentTitle(templateInfo?.templateName || t('editor.template'));
 
   if (loading) {
-    return (
-      <div
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
-      >
-        <div style={{ fontSize: '18px', color: '#666' }}>{t('editor.loadingTemplate')}</div>
-      </div>
-    );
+    // 2026-12-12：Thinking 加载态（颜色与底色同源，明暗自适应）
+    return <ThinkingLoader text={t('editor.loadingTemplate')} />;
   }
 
   return (
-    <FreeLayoutEditorProvider {...editorProps}>
-      <EditorCanvasBridge sync={false} />
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <TemplateEditorHeader
-          templateInfo={templateInfo}
-          onBack={() => leaveEditorWithDirtyGuard(navigate, '/templates')}
-        />
-        <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
-          <div className="demo-container" style={{ width: '100%', height: '100%' }}>
-            <EditorRenderer className="demo-editor" />
+    <div
+      style={{
+        display: 'flex',
+        height: '100%',
+        width: '100%',
+        overflow: 'hidden',
+        position: 'relative',
+      }}
+    >
+      <FreeLayoutEditorProvider {...editorProps}>
+        <EditorCanvasBridge sync={false} onReady={onCanvasReady} />
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%' }}>
+          <TemplateEditorHeader
+            templateInfo={templateInfo}
+            onBack={() => leaveEditorWithDirtyGuard(navigate, '/templates')}
+          />
+          <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
+            <div className="demo-container" style={{ width: '100%', height: '100%' }}>
+              <EditorRenderer className="demo-editor" />
+            </div>
+            <DemoTools hideSave />
           </div>
-          <DemoTools hideSave />
         </div>
-      </div>
-    </FreeLayoutEditorProvider>
+      </FreeLayoutEditorProvider>
+      {canvasBooting ? (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            zIndex: 200,
+            background: 'var(--g-bg-app)',
+          }}
+        >
+          <ThinkingLoader text={t('editor.loadingTemplate')} />
+        </div>
+      ) : null}
+    </div>
   );
 };
 

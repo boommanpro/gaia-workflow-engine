@@ -1,0 +1,37 @@
+# Fly.io 部署模板（2026-12-12-cloud-deploy C1）——仅 api 服务。
+# Fly 的静态站点需 web 类型 app（statics），与 docker 镜像形态不同，请按 README 步骤操作：
+#   fly launch --image ghcr.io/boommanpro/gaia-api:latest --nowrite-config? → 用本文件 fly deploy。
+# 数据落在 fly volume（你的机器上），部署后先配置安全面再暴露公网。
+
+app = "gaia-api"
+primary_region = "hkg"
+
+[build]
+  image = "ghcr.io/boommanpro/gaia-api:latest"
+
+[env]
+  GAIA_AUTH_ENABLED = "false" # 公网部署改为 "true" 并 fly secrets set GAIA_ADMIN_USER=... GAIA_ADMIN_PASSWORD=...
+  # GAIA_API_KEY 建议用 secrets 注入：fly secrets set GAIA_API_KEY=...
+
+[http_service]
+  internal_port = 48080
+  force_https = true
+  auto_stop_machines = "suspend"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [http_service.checks]
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "30s"
+    method = "GET"
+    path = "/api/health"
+
+[mounts]
+  source = "gaia_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1gb"

@@ -78,9 +78,10 @@ public class AgentStartupRecovery {
                 "SELECT content FROM agent_config WHERE config_key = 'agent.recovery.epoch'", String.class);
         }
         String now = String.valueOf(java.time.LocalDateTime.now());
+        // 2026-12-12-pg-persistence D：datetime('now') → JVM 侧时间戳参数化（PG 兼容）
         jdbc.update("INSERT INTO agent_config (config_key, config_type, title, content, description, created_at, updated_at) "
-                + "VALUES ('agent.recovery.epoch', 'migration_marker', '中断恢复纪元', ?, '此时刻之后的 run 才参与启动归位；历史 run 不回溯', datetime('now'), datetime('now'))",
-            now);
+                + "VALUES ('agent.recovery.epoch', 'migration_marker', '中断恢复纪元', ?, '此时刻之后的 run 才参与启动归位；历史 run 不回溯', ?, ?)",
+            now, now, now);
         log.info("[startup-recovery] epoch established at {}, historical runs exempted", now);
         return null;
     }

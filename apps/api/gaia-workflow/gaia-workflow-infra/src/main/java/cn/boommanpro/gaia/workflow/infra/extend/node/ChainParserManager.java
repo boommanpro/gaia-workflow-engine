@@ -12,6 +12,7 @@ import cn.boommanpro.gaia.workflow.infra.extend.node.stringformat.StringFormatCo
 import cn.boommanpro.gaia.workflow.infra.extend.node.variable.VariableNodeParser;
 import cn.boommanpro.gaia.workflow.infra.extend.node.workflow.WorkflowNodeParser;
 import cn.boommanpro.gaia.workflow.infra.extend.node.branch.BranchesNodeParser;
+import cn.boommanpro.gaia.workflow.infra.extend.node.approval.ApprovalNodeParser;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
@@ -44,5 +45,7 @@ public class ChainParserManager {
         ChainParser.registerNodeParser(NodeTypeEnum.CONTINUE.getCode(), new ContinueNodeParser());
         ChainParser.registerNodeParser(NodeTypeEnum.BREAK.getCode(), new BreakNodeParser());
         ChainParser.registerNodeParser(NodeTypeEnum.WORKFLOW.getCode(), new WorkflowNodeParser());
+        // 2026-12-12 HITL：审批节点——运行挂起等待人工批复后从原节点续跑
+        ChainParser.registerNodeParser(NodeTypeEnum.APPROVAL.getCode(), new ApprovalNodeParser());
     }
 }

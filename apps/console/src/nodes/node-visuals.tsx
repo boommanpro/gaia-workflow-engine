@@ -136,6 +136,14 @@ const Ban = ({ size = 24 }: IconProps) => (
     <path d="M4.929 4.929 19.07 19.071" />
   </svg>
 );
+const HandIcon = ({ size = 24 }: IconProps) => (
+  <svg {...svgProps(size)}>
+    <path d="M18 11V6a2 2 0 0 0-4 0v5" />
+    <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+    <path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+    <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+  </svg>
+);
 const TypeIcon = ({ size = 24 }: IconProps) => (
   <svg {...svgProps(size)}>
     <path d="M4.5 7V4.5h15V7" />
@@ -351,6 +359,17 @@ export const NODE_VISUALS: Record<string, NodeVisual> = {
     category: 'logic',
     Icon: GitFork,
     // 无副标题：卡片主体渲染分支容器（标题可改名 + 端口即分支）
+  },
+  [WorkflowNodeType.Approval]: {
+    category: 'logic',
+    Icon: HandIcon,
+    subtitle: (n) => {
+      const d = n.toJSON().data as any;
+      const t = d?.timeoutSeconds > 0
+        ? `${d.timeoutPolicy === 'auto_reject' ? '超时拒绝' : '超时通过'} ${d.timeoutSeconds}s`
+        : undefined;
+      return t;
+    },
   },
   [WorkflowNodeType.Loop]: {
     category: 'logic',

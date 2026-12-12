@@ -298,6 +298,23 @@ export class WorkflowRuntimeService {
     return this.taskID;
   }
 
+  /** HITL（2026-12-12 审批节点）：当前跟踪的任务 ID（审批卡按它匹配待审批项） */
+  public get currentTaskId(): string | undefined {
+    return this.taskID;
+  }
+
+  /** HITL：审批决策后切换跟踪到续跑任务（新 taskId），恢复 500ms 轮询 */
+  public adoptResumedTask(taskId: string): void {
+    this.taskID = taskId;
+    this.reportFailCount = 0;
+    if (this.syncTaskReportIntervalID) {
+      clearInterval(this.syncTaskReportIntervalID);
+    }
+    this.syncTaskReportIntervalID = setInterval(() => {
+      this.syncTaskReport();
+    }, SYNC_TASK_REPORT_INTERVAL);
+  }
+
   public async taskCancel(): Promise<void> {
     if (!this.taskID) {
       return;

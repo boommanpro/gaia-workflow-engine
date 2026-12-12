@@ -8,6 +8,7 @@
     {"type":"http","version":1,"schema":"node-schemas/http.schema.json","defaults":"http","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},
     {"type":"condition","version":1,"schema":"node-schemas/condition.schema.json","defaults":"condition","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},
     {"type":"branches","version":1,"schema":"node-schemas/branches.schema.json","defaults":"branches","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},
+    {"type":"approval","version":1,"schema":"node-schemas/approval.schema.json","defaults":"approval","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},
     {"type":"loop","version":1,"schema":"node-schemas/loop.schema.json","defaults":"loop","capabilities":{"executable":true,"aiCreatable":true,"container":true,"internal":false}},
     {"type":"variable","version":1,"schema":"node-schemas/variable.schema.json","defaults":"variable","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},
     {"type":"string-format","version":1,"schema":"node-schemas/string-format.schema.json","defaults":"string-format","capabilities":{"executable":true,"aiCreatable":true,"container":false,"internal":false}},

@@ -85,6 +85,30 @@
             <version>3.42.0.0</version>
         </dependency>
 
+        <!-- PostgreSQL 驱动（2026-12-12-pg-persistence 提案 A：GAIA_DB_TYPE=postgresql 时启用；
+             镜像体积 +~1MB，默认 SQLite 路径不受影响） -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.3</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!-- Testcontainers（2026-12-12-pg-persistence 提案 C 验收 A2/A3：PG 集成测试；
+             本机无 Docker 自动跳过，CI runner 自带 Docker） -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>1.19.8</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>1.19.8</version>
+            <scope>test</scope>
+        </dependency>
+
         <!-- AgentScope Java 2.0（推理内核换核：HarnessAgent ReAct 循环 + 内建韧性） -->
         <dependency>
             <groupId>io.agentscope</groupId>

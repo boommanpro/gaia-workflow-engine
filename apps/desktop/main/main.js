@@ -133,23 +133,39 @@ const loadMainPage = () => {
   mainWindow.loadURL(isDev ? devServerUrl : APP_INDEX_URL);
 };
 
-/** 打开（或聚焦）主窗口：dock 点击 / Tray / 二次启动 / activate 共用入口 */
-const openMainWindow = () => {
+/** 打开（或聚焦）主窗口：dock 点击 / Tray / 二次启动 / activate 共用入口。
+ * route 可选（如 '/app'）：聚焦后经 history 导航直达目标页（对话运行面提案 D）。 */
+const openMainWindow = (route) => {
   if (!startupSettled) {
     return; // 初始启动流程未收尾（含 --hidden 冷启动），start() 自己管理建窗节奏
   }
+  const navigateToRoute = () => {
+    if (!route || !mainWindow || mainWindow.isDestroyed()) return;
+    try {
+      // BrowserRouter：pushState + popstate 让 react-router 响应（app:// 协议与 dev server 均适用）
+      mainWindow.webContents.executeJavaScript(
+        `window.history.pushState({}, '', ${JSON.stringify(route)}); window.dispatchEvent(new PopStateEvent('popstate'));`
+      );
+    } catch (e) {
+      // 路由导航失败不影响窗口唤起
+    }
+  };
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) {
       mainWindow.restore();
     }
     mainWindow.show();
     mainWindow.focus();
+    navigateToRoute();
     return;
   }
   createWindow(apiBaseOverride ? [`--gaia-api-base=${apiBaseOverride}`] : []);
   // 启动已收尾：后端状态已定，直接加载正式页（此前失败过的场景由前端
   // ServerConfigGuard 引导配置远程地址）
   loadMainPage();
+  if (route) {
+    mainWindow.webContents.once('did-finish-load', navigateToRoute);
+  }
 };
 
 // ---- 开机自启（登录项）----
@@ -262,6 +278,7 @@ const setupTray = () => {
   }
   tray = createTray(trayIconPath(), {
     onOpenMain: () => openMainWindow(),
+    onOpenChat: () => openMainWindow('/app'),
     onQuit: () => app.quit(),
     backendLabel,
     getAutoLaunch,

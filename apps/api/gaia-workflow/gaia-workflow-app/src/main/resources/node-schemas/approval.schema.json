@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://gaia.workflow/schemas/node/approval",
+  "title": "approval",
+  "type": "object",
+  "description": "审批节点（HITL：AI 干活、人拍板）。运行到此节点时整条流程挂起并登记审批，等待人工通过/拒绝后从本节点续跑：通过走 true 出边、拒绝走 false 出边。不得放在 loop 容器内（APPROVAL_IN_LOOP 校验拒绝）。固定输出：approved(布尔)/comment(备注)/editedInput(修改后输入，需开启 allowEditInput)/decisionSource(user|timeout)；true/false 为出边端口判定，不要作为业务结果引用。contentRef 是待审内容的引用表达式（如 llm_1.result），挂起时求值进审批卡。timeoutSeconds=0 表示不限时（默认）；>0 时到期按 timeoutPolicy 自动代批。",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "节点描述（可选）。画布卡片/侧栏展示用，执行器不读；为空时前端不渲染该行"
+    },
+    "prompt": {
+      "type": "string",
+      "description": "审批说明：告诉审批人要确认什么、通过后会发生什么"
+    },
+    "contentRef": {
+      "type": "string",
+      "description": "待审内容引用表达式（如 llm_1.result）；留空则审批卡只展示 prompt"
+    },
+    "timeoutSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2592000,
+      "description": "超时秒数；0 = 不限时（默认）"
+    },
+    "timeoutPolicy": {
+      "type": "string",
+      "enum": [
+        "auto_pass",
+        "auto_reject"
+      ],
+      "description": "超时策略：auto_pass 到期自动通过 / auto_reject 到期自动拒绝；timeoutSeconds=0 时不生效"
+    },
+    "allowEditInput": {
+      "type": "boolean",
+      "description": "是否允许审批人修改后输入（通过时可填 editedInput，下游引用 approval.editedInput）"
+    },
+    "outputs": {
+      "type": "object",
+      "description": "固定输出声明（系统维护，模型/用户勿手写）：approved/comment/editedInput/decisionSource。",
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "boolean",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "prompt"
+  ],
+  "additionalProperties": false
+}
