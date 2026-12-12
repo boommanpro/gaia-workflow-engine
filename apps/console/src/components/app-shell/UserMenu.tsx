@@ -437,7 +437,7 @@ export const UserMenu: React.FC = () => {
             <HoverRow
               onClick={() => {
                 setOpen(false);
-                navigate('/manage/templates');
+                navigate('/manage/agent-config');
               }}
             >
               <span style={{ display: 'flex', color: CHAT.textSub }}>

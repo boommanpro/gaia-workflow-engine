@@ -153,6 +153,14 @@ export const TemplateCenterPage = () => {
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // 新建空白模板弹窗（归一：原模板管理页的「从零创作」能力）
+  const [showBlank, setShowBlank] = useState(false);
+  const [blankName, setBlankName] = useState('');
+  const [blankCategory, setBlankCategory] = useState('');
+  const [blankCode, setBlankCode] = useState('');
+  const [blankError, setBlankError] = useState<string | null>(null);
+  const [blankSaving, setBlankSaving] = useState(false);
+
   useEffect(() => {
     setHeaderAction({
       label: t('templateCenter.import'),
@@ -353,6 +361,59 @@ export const TemplateCenterPage = () => {
     }
   };
 
+  const doCreateBlank = async () => {
+    if (!blankName.trim() || !blankCode.trim()) {
+      setBlankError(t('templateCenter.nameCodeRequired'));
+      return;
+    }
+    setBlankSaving(true);
+    setBlankError(null);
+    try {
+      const ok = await workflowApi.createTemplate({
+        templateCode: blankCode.trim(),
+        templateName: blankName.trim(),
+        templateDesc: '',
+        category: blankCategory.trim(),
+        templateData: JSON.stringify(
+          {
+            nodes: [
+              {
+                id: 'start_0',
+                type: 'start',
+                meta: { position: { x: 180, y: 200 } },
+                data: { title: 'Start', outputs: { type: 'object', properties: {} } },
+              },
+              {
+                id: 'end_0',
+                type: 'end',
+                meta: { position: { x: 460, y: 200 } },
+                data: {
+                  title: 'End',
+                  inputsValues: {},
+                  inputs: { type: 'object', properties: {} },
+                },
+              },
+            ],
+            edges: [{ sourceNodeID: 'start_0', targetNodeID: 'end_0' }],
+          },
+          null,
+          2
+        ),
+      });
+      if (ok === false) {
+        setBlankError(t('templateCenter.createFailed'));
+        return;
+      }
+      Toast.success(t('templateCenter.createdBlankToast'));
+      setShowBlank(false);
+      navigate(`/template-editor/${blankCode.trim()}`);
+    } catch (e) {
+      setBlankError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBlankSaving(false);
+    }
+  };
+
   return (
     <div>
       {/* 分类 + 搜索 */}
@@ -400,6 +461,19 @@ export const TemplateCenterPage = () => {
             gap: 6,
           }}
         >
+          <button
+            type="button"
+            style={ghostBtnStyle}
+            onClick={() => {
+              setShowBlank(true);
+              setBlankName('');
+              setBlankCategory('');
+              setBlankCode(`tpl-${Date.now().toString(36)}`);
+              setBlankError(null);
+            }}
+          >
+            {t('templateCenter.newBlank')}
+          </button>
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -982,6 +1056,99 @@ export const TemplateCenterPage = () => {
                 onClick={() => void doSaveEditInfo()}
               >
                 {editSaving ? t('templateCenter.saving') : t('templateCenter.save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 新建空白模板弹窗（归一：原模板管理页能力） */}
+      {showBlank && (
+        <div
+          style={overlayStyle}
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !blankSaving) setShowBlank(false);
+          }}
+        >
+          <div style={modalStyle}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '16px 20px 0',
+                fontSize: 15,
+                fontWeight: 600,
+              }}
+            >
+              {t('templateCenter.newBlankTitle')}
+              <button
+                type="button"
+                style={{ border: 'none', background: 'transparent', cursor: 'pointer' }}
+                onClick={() => setShowBlank(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div style={{ padding: '14px 20px 6px' }}>
+              <div style={{ marginBottom: 14 }}>
+                <label style={fieldLabelStyle}>{t('templateCenter.editTemplateName')}</label>
+                <input
+                  style={inputStyle}
+                  value={blankName}
+                  onChange={(e) => setBlankName(e.target.value)}
+                  placeholder={t('templateCenter.newBlankNamePlaceholder')}
+                />
+              </div>
+              <div style={{ marginBottom: 14 }}>
+                <label style={fieldLabelStyle}>{t('templateCenter.editTemplateCode')}</label>
+                <input
+                  style={{
+                    ...inputStyle,
+                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                    fontSize: 12,
+                  }}
+                  value={blankCode}
+                  onChange={(e) => setBlankCode(e.target.value)}
+                />
+                <div style={{ fontSize: 11.5, color: 'var(--g-text-faint)', marginTop: 5 }}>
+                  {t('templateCenter.createHelp')}
+                </div>
+              </div>
+              <div style={{ marginBottom: 14 }}>
+                <label style={fieldLabelStyle}>{t('templateCenter.categoryLabel')}</label>
+                <input
+                  style={inputStyle}
+                  value={blankCategory}
+                  onChange={(e) => setBlankCategory(e.target.value)}
+                  placeholder={t('templateCenter.categoryPlaceholder')}
+                />
+              </div>
+              <div style={warnBoxStyle}>⚠ {t('templateCenter.newBlankWarn')}</div>
+              {blankError && (
+                <div style={{ color: 'var(--g-danger)', fontSize: 12.5, marginBottom: 10 }}>
+                  {blankError}
+                </div>
+              )}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: 10,
+                padding: '14px 20px 18px',
+              }}
+            >
+              <button type="button" style={ghostBtnStyle} onClick={() => setShowBlank(false)}>
+                {t('templateCenter.cancel')}
+              </button>
+              <button
+                type="button"
+                style={{ ...primaryBtnStyle, opacity: blankSaving ? 0.6 : 1 }}
+                disabled={blankSaving}
+                onClick={() => void doCreateBlank()}
+              >
+                {blankSaving ? t('templateCenter.saving') : t('templateCenter.newBlankDo')}
               </button>
             </div>
           </div>

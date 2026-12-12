@@ -200,6 +200,13 @@ export const enUS: I18nLanguage = {
     'templateCenter.savedToast': 'Saved',
     'templateCenter.saving': 'Saving…',
     'templateCenter.save': 'Save',
+    'templateCenter.newBlank': 'New blank template',
+    'templateCenter.newBlankTitle': 'New Blank Template',
+    'templateCenter.newBlankNamePlaceholder': 'e.g. Weekly report builder',
+    'templateCenter.newBlankWarn':
+      'Creates a start/end-only blank template and opens the visual template editor; the code is immutable after creation.',
+    'templateCenter.newBlankDo': 'Create and open editor',
+    'templateCenter.createdBlankToast': 'Blank template created, opening editor…',
     'admin.returnHome': 'Return to Home',
     'admin.apiDocs': 'API Docs',
     'admin.connecting': 'Connecting to backend…',

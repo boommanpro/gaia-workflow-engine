@@ -9,7 +9,6 @@ import { LandingPage } from './pages/LandingPage';
 import { Home } from './pages/Home';
 import { WorkflowsLayout } from './pages/admin/WorkflowsLayout';
 import { WorkflowManagement } from './pages/admin/WorkflowManagement';
-import { TemplateManagement } from './pages/admin/TemplateManagement';
 import { TemplateCenterPage } from './pages/admin/TemplateCenterPage';
 import { TemplateCenterLayout } from './pages/admin/TemplateCenterLayout';
 import { AutomationsManagement } from './pages/admin/AutomationsManagement';
@@ -170,10 +169,11 @@ function App() {
                 <Route index element={<TemplateCenterPage />} />
               </Route>
 
-              {/* 设置二级区（偏后台的能力；左下角「设置」进入） */}
+              {/* 设置二级区（偏后台的能力；左下角「设置」进入）。
+                  模板管理已归一到模板中心（2026-12-12）：旧地址与 /manage 索引重定向，书签不失效 */}
               <Route path="/manage" element={<AdminLayout />}>
-                <Route index element={<Navigate to="/manage/templates" replace />} />
-                <Route path="templates" element={<TemplateManagement />} />
+                <Route index element={<Navigate to="/templates" replace />} />
+                <Route path="templates" element={<Navigate to="/templates" replace />} />
                 <Route path="agent-config" element={<AgentConfigManagement />} />
               </Route>
             </Route>

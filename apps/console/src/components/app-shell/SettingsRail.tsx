@@ -13,10 +13,8 @@ import { CHAT } from '../../chat/theme';
 export const SettingsRail: React.FC = () => {
   useLanguage();
 
-  const items = [
-    { label: t('admin.templates'), path: '/manage/templates' },
-    { label: t('agent.config.title'), path: '/manage/agent-config' },
-  ];
+  // 模板管理已归一到模板中心（/templates），设置区仅保留 Agent 配置中心
+  const items = [{ label: t('agent.config.title'), path: '/manage/agent-config' }];
 
   return (
     <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px' }}>

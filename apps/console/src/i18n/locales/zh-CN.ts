@@ -188,6 +188,13 @@ export const zhCN: I18nLanguage = {
     'templateCenter.savedToast': '已保存',
     'templateCenter.saving': '保存中…',
     'templateCenter.save': '保存',
+    'templateCenter.newBlank': '新建空白模板',
+    'templateCenter.newBlankTitle': '新建空白模板',
+    'templateCenter.newBlankNamePlaceholder': '如：周报生成器',
+    'templateCenter.newBlankWarn':
+      '将创建一个仅含 start/end 的空白模板并进入模板编辑器创作；编码创建后不可改。',
+    'templateCenter.newBlankDo': '创建并进入编辑器',
+    'templateCenter.createdBlankToast': '空白模板已创建，正在打开编辑器…',
     'admin.returnHome': '返回首页',
     'admin.apiDocs': 'API 文档',
     'admin.connecting': '正在连接后端服务…',

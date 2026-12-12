@@ -33,6 +33,13 @@
 - [ ] D1 README「分享你的模板」章节 + MCP.md 链接（未完成）
 - [x] D2 status.md 登记实施证据（2026-12-12 条目）
 
+## E. 入口归一（2026-12-12 用户裁决「冲突，给方案」后实施）
+
+- [x] E1 `/manage/templates` 与 `/manage` 索引重定向到 `/templates`（书签不失效）；设置区 SettingsRail 移除「模板管理」；UserMenu「设置」改指 Agent 配置中心；删除 TemplateManagement.tsx
+- [x] E2 模板中心补「新建空白模板」（名称/编码/分类 → start/end 空白 DSL → 模板编辑器）——原管理页「从零创作」能力归一
+- [x] E3 模板编辑器路由 /template-editor 原样保留（中心「编辑内容」与新建空白共同入口）
+  - 验收：真机（重定向 302→/templates、设置区无模板管理项、新建空白→编辑器标题正确）；前端 56 文件 320 用例 + ts-check + lint（0 error）。
+
 ## 未完成项
 
 - D1 文档章节。
