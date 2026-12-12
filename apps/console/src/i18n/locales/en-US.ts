@@ -200,6 +200,7 @@ export const enUS: I18nLanguage = {
     'templateCenter.savedToast': 'Saved',
     'templateCenter.saving': 'Saving…',
     'templateCenter.save': 'Save',
+    'templateCenter.moreActions': 'More actions',
     'templateCenter.newBlank': 'New blank template',
     'templateCenter.newBlankTitle': 'New Blank Template',
     'templateCenter.newBlankNamePlaceholder': 'e.g. Weekly report builder',

@@ -9,7 +9,7 @@
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Toast } from '@douyinfe/semi-ui';
+import { Dropdown, Toast } from '@douyinfe/semi-ui';
 
 import {
   workflowApi,
@@ -605,6 +605,10 @@ export const TemplateCenterPage = () => {
                   color: 'var(--g-text-faint)',
                   fontSize: 11.5,
                   flex: 1,
+                  minWidth: 0,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
                 {[c.category, t('templateCenter.nodeCount').replace('{{n}}', String(c.nodeCount))]
@@ -612,53 +616,57 @@ export const TemplateCenterPage = () => {
                   .join(' · ')}
               </span>
               {c.source !== 'builtin' && (
-                <>
-                  <button
-                    type="button"
-                    style={{ ...ghostBtnStyle, flexShrink: 0 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      window.open(workflowApi.exportTemplateUrl(c.id!, false), '_blank');
-                    }}
+                <span
+                  style={{ display: 'inline-flex', flexShrink: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Dropdown
+                    trigger="click"
+                    position="bottomRight"
+                    render={
+                      <Dropdown.Menu>
+                        <Dropdown.Item
+                          onClick={() =>
+                            window.open(workflowApi.exportTemplateUrl(c.id!, false), '_blank')
+                          }
+                        >
+                          {t('templateCenter.export')}
+                        </Dropdown.Item>
+                        <Dropdown.Item
+                          onClick={() => navigate(`/template-editor/${c.templateCode}`)}
+                        >
+                          {t('templateCenter.editContent')}
+                        </Dropdown.Item>
+                        <Dropdown.Item onClick={() => openEditInfo(c)}>
+                          {t('templateCenter.editInfo')}
+                        </Dropdown.Item>
+                        <Dropdown.Divider />
+                        <Dropdown.Item type="danger" onClick={() => doDelete(c)}>
+                          {t('templateCenter.delete')}
+                        </Dropdown.Item>
+                      </Dropdown.Menu>
+                    }
                   >
-                    {t('templateCenter.export')}
-                  </button>
-                  <button
-                    type="button"
-                    style={{ ...ghostBtnStyle, flexShrink: 0 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate(`/template-editor/${c.templateCode}`);
-                    }}
-                    title={t('templateCenter.editContentTitle')}
-                  >
-                    {t('templateCenter.editContent')}
-                  </button>
-                  <button
-                    type="button"
-                    style={{ ...ghostBtnStyle, flexShrink: 0 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditInfo(c);
-                    }}
-                  >
-                    {t('templateCenter.editInfo')}
-                  </button>
-                  <button
-                    type="button"
-                    style={{
-                      ...ghostBtnStyle,
-                      flexShrink: 0,
-                      color: 'var(--g-danger)',
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      doDelete(c);
-                    }}
-                  >
-                    {t('templateCenter.delete')}
-                  </button>
-                </>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title={t('templateCenter.moreActions')}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 7,
+                        border: `1px solid ${LINE}`,
+                        background: 'var(--g-bg)',
+                        color: SUB,
+                        cursor: 'pointer',
+                        fontSize: 14,
+                        lineHeight: 1,
+                      }}
+                    >
+                      ⋯
+                    </button>
+                  </Dropdown>
+                </span>
               )}
               <button
                 type="button"

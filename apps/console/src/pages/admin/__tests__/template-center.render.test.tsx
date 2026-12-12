@@ -130,11 +130,11 @@ describe('模板中心列表渲染', () => {
     expect(text).toContain('3 节点');
   });
 
-  it('用户模板卡片带导出与删除动作；内置模板没有', async () => {
+  it('用户模板卡片带「⋯ 更多操作」入口（导出/编辑内容/编辑信息/删除收进下拉）；内置模板没有', async () => {
     await renderPage();
-    // 「导出/删除」各出现一次（仅用户卡片）；「使用此模板」三张卡片都有
-    expect((container.textContent ?? '').match(/导出/g)?.length).toBe(1);
-    expect((container.textContent ?? '').match(/删除/g)?.length).toBe(1);
+    // Semi Dropdown 菜单懒渲染：未展开时「导出/删除」不在 DOM，只断言 ⋯ 触发器
+    const moreBtns = container.querySelectorAll('button[title="更多操作"]');
+    expect(moreBtns.length).toBe(1);
     expect((container.textContent ?? '').match(/使用此模板/g)?.length).toBe(3);
   });
 
