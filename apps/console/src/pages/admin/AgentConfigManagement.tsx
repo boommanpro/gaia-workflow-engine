@@ -31,6 +31,7 @@ import { agentApi } from '../../agent/api';
 import { SkillLibraryEditor } from './SkillLibraryEditor';
 import { ModelManagement } from './ModelManagement';
 import { McpServerSection } from './McpServerSection';
+import { ExternalServicesTab } from './ExternalServicesTab';
 
 interface ToolDefItem {
   id?: number;
@@ -1476,6 +1477,9 @@ export const AgentConfigManagement: React.FC = () => {
         </TabPane>
         <TabPane tab="工具定义" itemKey="tools">
           <ToolDefinitionTab />
+        </TabPane>
+        <TabPane tab={t('agent.config.tabExternal')} itemKey="external">
+          <ExternalServicesTab />
         </TabPane>
       </Tabs>
     </div>

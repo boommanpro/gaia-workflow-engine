@@ -40,6 +40,9 @@ public class GaiaWorkflowApiInvokeController {
     @Autowired
     private GaiaWorkflowApiService apiService;
 
+    @Autowired
+    private cn.boommanpro.gaia.workflow.app.service.WorkflowInvokeLogRecorder logRecorder;
+
     @PostMapping("v1/wf/{workflowCode}")
     public Map<String, Object> invoke(@PathVariable String workflowCode,
                                       @RequestBody Map<String, Object> inputs,
@@ -106,27 +109,9 @@ public class GaiaWorkflowApiInvokeController {
     private void recordLog(String workflowCode, String versionNumber, String executionId,
                            LocalDateTime startTime, Map<String, Object> inputs, Map<String, Object> outputs,
                            String errorMessage, String status, String apiPath, String apiKeyPrefix, String channel) {
-        try {
-            LocalDateTime endTime = LocalDateTime.now();
-            Long duration = java.time.Duration.between(startTime, endTime).toMillis();
-            GaiaWorkflowLog log = new GaiaWorkflowLog();
-            log.setWorkflowCode(workflowCode);
-            log.setVersionNumber(versionNumber);
-            log.setExecutionId(executionId);
-            log.setStartTime(startTime);
-            log.setEndTime(endTime);
-            log.setStatus(status);
-            log.setInputParams(JSONUtil.toJsonStr(inputs));
-            log.setOutputParams(outputs != null ? JSONUtil.toJsonStr(outputs) : null);
-            log.setErrorMessage(errorMessage);
-            log.setExecutionDuration(duration);
-            log.setInvokeChannel(channel != null ? channel : "api");
-            log.setApiPath(apiPath);
-            log.setApiKeyPrefix(apiKeyPrefix);
-            workflowLogService.save(log);
-        } catch (Exception e) {
-            System.err.println("记录 API 调用日志失败: " + e.getMessage());
-        }
+        // 2026-12-12 MCP 工具暴露提案：落库口径抽取为 WorkflowInvokeLogRecorder 共享（P-07）
+        logRecorder.record(workflowCode, versionNumber, executionId, startTime, inputs, outputs,
+                errorMessage, status, apiPath, apiKeyPrefix, channel != null ? channel : "api");
     }
 
     private static String maskPrefix(String key) {

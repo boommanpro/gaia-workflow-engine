@@ -19,6 +19,24 @@ public class GaiaWorkflowApiController {
     @Autowired
     private cn.boommanpro.gaia.workflow.app.agent.session.SessionArtifactStore artifactStore;
 
+    @Autowired
+    private cn.boommanpro.gaia.workflow.app.config.AgentProperties agentProperties;
+
+    /**
+     * MCP 服务面信息（2026-12-12 MCP 工具暴露提案）：端点路径 + 实例 key 是否已配置，
+     * 供「对外服务」页签渲染鉴权横幅（未配置 = 本地信任模式，公网部署必须配置）。
+     */
+    @GetMapping("workflow-api/mcp-info")
+    public Map<String, Object> mcpInfo() {
+        String keys = agentProperties.getSecurity() != null
+            ? agentProperties.getSecurity().getApiKeys() : null;
+        boolean authConfigured = keys != null && !keys.trim().isEmpty();
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("endpoint", "/mcp/invoke");
+        r.put("authConfigured", authConfigured);
+        return r;
+    }
+
     /**
      * 发布为 API：把当前生效版本冻结为一个对外可调用的端点。
      * body 可选 sessionKey：从 AI 会话工作区发起发布时传入，成功后

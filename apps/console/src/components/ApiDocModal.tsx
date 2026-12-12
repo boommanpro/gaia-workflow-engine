@@ -511,7 +511,25 @@ export const ApiDocModal: React.FC<ApiDocModalProps> = ({
       width={960}
       style={{ maxWidth: 'calc(100vw - 32px)' }}
     >
-      <div style={{ maxHeight: '72vh', overflowY: 'auto', padding: '4px 2px' }}>{renderBody()}</div>
+      <div style={{ maxHeight: '72vh', overflowY: 'auto', padding: '4px 2px' }}>
+        {workflowCode && (
+          <div
+            style={{
+              background: 'var(--g-accent-soft)',
+              border: '1px solid var(--g-accent-border)',
+              borderRadius: 10,
+              padding: '8px 12px',
+              fontSize: 12.5,
+              color: 'var(--g-text-sub)',
+              lineHeight: 1.6,
+              marginBottom: 12,
+            }}
+          >
+            {t('apiDocs.mcpNote')}
+          </div>
+        )}
+        {renderBody()}
+      </div>
     </Modal>
   );
 };
