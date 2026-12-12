@@ -137,12 +137,16 @@ export const TemplateCenterPage = () => {
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
 
-  // 使用模板弹窗
+  // 使用模板弹窗（内嵌内容预览：节点链 + 凭证提示）
   const [useTarget, setUseTarget] = useState<TemplateCard | null>(null);
   const [useName, setUseName] = useState('');
   const [useCode, setUseCode] = useState('');
   const [useError, setUseError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [previewNodes, setPreviewNodes] = useState<
+    Array<{ type: string; title: string; credentialWarn: boolean }>
+  >([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   // 导入弹窗
   const [showImport, setShowImport] = useState(false);
@@ -235,6 +239,49 @@ export const TemplateCenterPage = () => {
     setUseName(`${card.templateName} ${CODE_GENERATE_SUFFIX}`);
     setUseCode(suggestCode(card.templateCode));
     setUseError(null);
+    setPreviewNodes([]);
+    // 内容预览：拉模板 DSL 解析节点链（builtin 走资源端点，用户模板走详情）
+    void (async () => {
+      setPreviewLoading(true);
+      try {
+        const detail =
+          card.source === 'builtin'
+            ? await workflowApi.getBuiltinTemplate(card.templateCode)
+            : await workflowApi.getTemplateById(card.id!);
+        const dataStr =
+          typeof detail.templateData === 'string'
+            ? detail.templateData
+            : JSON.stringify(detail.templateData ?? {});
+        const parsed = JSON.parse(dataStr) as {
+          nodes?: Array<{
+            id: string;
+            type: string;
+            data?: {
+              title?: string;
+              inputsValues?: Record<string, { type?: string; content?: unknown }>;
+            };
+          }>;
+        };
+        const nodes = (parsed.nodes ?? []).map((n) => ({
+          type: n.type,
+          title: n.data?.title || n.type,
+          credentialWarn:
+            n.type === 'llm' &&
+            (() => {
+              const iv = n.data?.inputsValues ?? {};
+              const v = iv.apiKey;
+              const content =
+                v && typeof v === 'object' ? String(v.content ?? '') : v != null ? String(v) : '';
+              return !content.trim();
+            })(),
+        }));
+        setPreviewNodes(nodes);
+      } catch {
+        setPreviewNodes([]); // 预览失败不阻塞使用
+      } finally {
+        setPreviewLoading(false);
+      }
+    })();
   };
 
   const doUse = async () => {
@@ -742,6 +789,69 @@ export const TemplateCenterPage = () => {
                 >
                   {useTarget.templateDesc || '—'}
                 </div>
+                {previewLoading ? (
+                  <div style={{ color: 'var(--g-text-faint)', fontSize: 12, marginTop: 10 }}>
+                    {t('templateCenter.previewLoading')}
+                  </div>
+                ) : (
+                  previewNodes.length > 0 && (
+                    <div
+                      style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}
+                    >
+                      {previewNodes.map((n, i) => (
+                        <div
+                          key={`${n.type}-${i}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 12.5,
+                            background: 'var(--g-bg)',
+                            border: '1px solid var(--g-line-soft)',
+                            borderRadius: 8,
+                            padding: '6px 10px',
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 11,
+                              padding: '1px 7px',
+                              borderRadius: 6,
+                              flexShrink: 0,
+                              background: 'var(--g-accent-soft)',
+                              color: SUB,
+                            }}
+                          >
+                            {n.type}
+                          </span>
+                          <span
+                            style={{
+                              color: 'var(--g-text-body)',
+                              minWidth: 0,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {n.title}
+                          </span>
+                          {n.credentialWarn && (
+                            <span
+                              style={{
+                                marginLeft: 'auto',
+                                color: 'var(--g-warn)',
+                                fontSize: 11.5,
+                                flexShrink: 0,
+                              }}
+                            >
+                              ⚠ {t('templateCenter.previewCredentialWarn')}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )
+                )}
               </div>
               <div style={warnBoxStyle}>⚠ {t('templateCenter.useWarn')}</div>
               <div style={{ marginBottom: 14 }}>
@@ -796,6 +906,19 @@ export const TemplateCenterPage = () => {
               <button type="button" style={ghostBtnStyle} onClick={() => setUseTarget(null)}>
                 {t('templateCenter.cancel')}
               </button>
+              {useTarget.source !== 'builtin' && (
+                <button
+                  type="button"
+                  style={ghostBtnStyle}
+                  onClick={() => {
+                    const target = useTarget;
+                    setUseTarget(null);
+                    navigate(`/template-editor/${target.templateCode}`);
+                  }}
+                >
+                  {t('templateCenter.editContent')}
+                </button>
+              )}
               <button
                 type="button"
                 style={primaryBtnStyle}

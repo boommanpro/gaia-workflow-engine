@@ -17,7 +17,9 @@ import { IconChevronDown, IconEdit, IconHistory } from '@douyinfe/semi-icons';
 import '@flowgram.ai/free-layout-editor/index.css';
 import './index.css';
 import './styles/index.css';
+import { serializeCanvasJSON } from './utils/canvas-serialize';
 import { workflowApi, GaiaWorkflowVersion, GaiaWorkflowTemplate } from './services/workflow-api';
+import { replayStore } from './plugins/runtime-plugin/runtime-service/history-replay';
 import { setRunWorkflowContext } from './plugins/runtime-plugin/runtime-service';
 import { nodeRegistries } from './nodes';
 import { initialData, emptyWorkflowData } from './initial-data';
@@ -36,7 +38,6 @@ import {
 } from './document';
 import { DemoTools } from './components/tools';
 import { appConfirm } from './components/safe-modal';
-import { replayStore } from './plugins/runtime-plugin/runtime-service/history-replay';
 import { RunReplayBanner } from './components/run-history/replay-banner';
 import { NodePaletteRail } from './components/node-palette-rail';
 import { LanguageToggle } from './components/language-toggle';
@@ -53,7 +54,6 @@ import {
 } from './agent/canvas-draft-sync';
 import { agentApi } from './agent/api';
 import { EditorCanvasBridge } from './agent';
-import { serializeCanvasJSON } from './utils/canvas-serialize';
 
 /**
  * 审计 A5：编辑器（正式/模板两入口）离开前的脏守卫。
@@ -594,7 +594,8 @@ export const Editor = () => {
           {/* 直接子节点显式 key：flowgram 内部会把 children 拼进数组，缺 key 会报
               React key 警告（审计 console 清零） */}
           <EditorCanvasBridge key="canvas-bridge" />
-          <EditorHeader key="header"
+          <EditorHeader
+            key="header"
             workflowCode={effectiveCode}
             workflowName={workflowInfo ? workflowInfo.workflowName : t('editor.newWorkflow')}
             onBack={handleBack}
@@ -1297,7 +1298,7 @@ export const TemplateEditor = () => {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <TemplateEditorHeader
           templateInfo={templateInfo}
-          onBack={() => leaveEditorWithDirtyGuard(navigate, '/manage/templates')}
+          onBack={() => leaveEditorWithDirtyGuard(navigate, '/templates')}
         />
         <div style={{ flex: 1, position: 'relative', overflow: 'hidden' }}>
           <div className="demo-container" style={{ width: '100%', height: '100%' }}>

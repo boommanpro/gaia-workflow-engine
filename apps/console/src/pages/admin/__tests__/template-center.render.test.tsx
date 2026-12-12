@@ -5,10 +5,11 @@
  *  · 用户模板卡片带 导出/删除 动作；内置模板没有
  * jsdom 环境：Semi canvas 依赖 stub，与 automations.render.test.tsx 同一套。
  */
+import { Outlet } from 'react-router-dom';
+
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
 import { act } from 'react-dom/test-utils';
 import { createRoot, type Root } from 'react-dom/client';
-import { Outlet } from 'react-router-dom';
 
 const LayoutStub = ({ context }: { context: { setHeaderAction: unknown } }) => (
   <Outlet context={context} />
@@ -24,7 +25,9 @@ const ctxStub: any = new Proxy(
 (HTMLCanvasElement.prototype as any).getContext = () => ctxStub;
 class ResizeObserverStub {
   observe() {}
+
   unobserve() {}
+
   disconnect() {}
 }
 if (!(globalThis as any).ResizeObserver) {
@@ -71,6 +74,8 @@ vi.mock('../../../services/workflow-api', () => ({
   workflowApi: {
     listBuiltinTemplates: vi.fn(async () => builtinFixture),
     listTemplates: vi.fn(async () => userFixture),
+    getBuiltinTemplate: vi.fn(async () => builtinFixture[0]),
+    getTemplateById: vi.fn(async (id: number) => userFixture.find((t) => t.id === id)),
     exportTemplateUrl: exportUrlSpy,
     deleteTemplate: vi.fn(async () => true),
     importTemplate: vi.fn(async () => ({ success: true, templateId: 9 })),

@@ -189,6 +189,8 @@ export const zhCN: I18nLanguage = {
     'templateCenter.saving': '保存中…',
     'templateCenter.save': '保存',
     'templateCenter.moreActions': '更多操作',
+    'templateCenter.previewLoading': '加载内容预览…',
+    'templateCenter.previewCredentialWarn': '凭证需配置',
     'templateCenter.newBlank': '新建空白模板',
     'templateCenter.newBlankTitle': '新建空白模板',
     'templateCenter.newBlankNamePlaceholder': '如：周报生成器',

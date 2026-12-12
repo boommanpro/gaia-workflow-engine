@@ -201,6 +201,8 @@ export const enUS: I18nLanguage = {
     'templateCenter.saving': 'Saving…',
     'templateCenter.save': 'Save',
     'templateCenter.moreActions': 'More actions',
+    'templateCenter.previewLoading': 'Loading content preview…',
+    'templateCenter.previewCredentialWarn': 'credentials required',
     'templateCenter.newBlank': 'New blank template',
     'templateCenter.newBlankTitle': 'New Blank Template',
     'templateCenter.newBlankNamePlaceholder': 'e.g. Weekly report builder',
