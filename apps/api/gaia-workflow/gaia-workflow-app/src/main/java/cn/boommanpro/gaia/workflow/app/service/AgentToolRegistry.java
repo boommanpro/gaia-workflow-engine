@@ -57,7 +57,7 @@ public class AgentToolRegistry {
         m.put("skill", "按名称加载技能全文；`skill(\"name/path\")` 取引用文件。开工第一步加载 gaia-workflow-assistant");
         m.put("ask_user", "向用户提问并等待回答（点选/自由输入，答案成为新一轮对话；只问缺了会白做的关键信息；超时自动选 recommended 项继续）");
         m.put("todo_write", "任务进度清单（3 步以上任务先列清单，完成一项勾一项）");
-        m.put("web_search", "联网搜索（Tavily）：关键词 → 标题+摘要+链接；密钥在 Agent 配置中心·工具定义页配置，默认关闭，配好密钥后开启");
+        m.put("web_search", "联网搜索（Keenable / Tavily）：关键词 → 标题+摘要+链接；密钥在 Agent 配置中心·工具定义页配置，默认关闭，配好密钥后开启");
         m.put("web_fetch", "抓取网页：http/https 地址 → 页面文本（30s 超时、10 万字符上限）");
         m.put("get", "四合一查询：target=canvas 画布核心视图 / node 单节点配置+入出边 / variables 可引用变量 / knowledge 节点类型知识");
         m.put("node", "节点增改删：action=add（items 批量，connect 用 $ref 接线）/ update（data 深合并）/ remove（级联连线）");
@@ -590,7 +590,7 @@ public class AgentToolRegistry {
                     str("status", "状态", enumVal("pending","in_progress","completed","blocked")) }))})));
 
         // 联网能力（common 组，工具定义页可启停；web_search 默认关闭，密钥前端配置）
-        tools.add(func("web_search", "联网搜索：关键词 → 标题+摘要+链接列表。需要 Tavily API Key（Agent 配置中心·工具定义页配置），未配置时调用会返回开启指引", obj(
+        tools.add(func("web_search", "联网搜索：关键词 → 标题+摘要+链接列表。需要 Keenable 或 Tavily API Key（Agent 配置中心·工具定义页配置），未配置时调用会返回开启指引", obj(
             new String[]{"query"}, new JSONObject[]{
                 str("query", "搜索关键词", null),
                 intProp("max_results", "返回条数（缺省 5，上限 10）", null) })));
