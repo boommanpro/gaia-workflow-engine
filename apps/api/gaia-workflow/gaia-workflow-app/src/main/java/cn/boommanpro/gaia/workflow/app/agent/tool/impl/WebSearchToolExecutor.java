@@ -20,15 +20,16 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.function.UnaryOperator;
 
 /**
- * web_search —— 联网搜索（Keenable / Tavily）。
+ * web_search —— 联网搜索（Keenable / Tavily / TinySearch）。
  *
  * <p>服务与密钥来源（前端「工具定义 → web_search → 配置」优先）：
  * agent_config 表 {@code tool:web_search} 的 configData.apiKey + configData.provider
- * （缺省 provider = tavily，兼容已保存的旧配置）→ 环境变量 KEENABLE_API_KEY → TAVILY_API_KEY 兜底。
+ * （缺省 provider = tavily，兼容已保存的旧配置）→ 环境变量 KEENABLE_API_KEY → TAVILY_API_KEY → TINYFISH_API_KEY 兜底。
  * 不复用 harness 内置 WebSearchTool —— 它只读环境变量，无法承接前端配置的密钥。
  * 默认关闭（工具定义 seed 以 disabled 落库），配好密钥后自行开启。</p>
  */
@@ -39,8 +40,12 @@ public class WebSearchToolExecutor implements ToolExecutor {
     private static final String CONFIG_KEY = "tool:web_search";
     static final String TAVILY = "tavily";
     static final String KEENABLE = "keenable";
+    static final String TINYFISH = "tinyfish";
     private static final String TAVILY_API = "https://api.tavily.com/search";
     private static final String KEENABLE_API = "https://api.keenable.ai/v1/search";
+    private static final String TINYFISH_API = "https://api.search.tinyfish.ai/";
+    /** TinySearch 查询上限 2000 字符 */
+    private static final int TINYFISH_MAX_QUERY_LENGTH = 2_000;
     private static final int KEENABLE_SNIPPET_MAX_LENGTH = 1_000;
     private static final long TIMEOUT_MS = 30_000;
 
@@ -48,19 +53,27 @@ public class WebSearchToolExecutor implements ToolExecutor {
     private final UnaryOperator<String> env;
     private final String tavilyApi;
     private final String keenableApi;
+    private final String tinyfishApi;
 
     @Autowired
     public WebSearchToolExecutor(AgentConfigService configService) {
-        this(configService, System::getenv, TAVILY_API, KEENABLE_API);
+        this(configService, System::getenv, TAVILY_API, KEENABLE_API, TINYFISH_API);
     }
 
     /** 测试入口：注入环境变量读取与服务地址 */
     WebSearchToolExecutor(AgentConfigService configService, UnaryOperator<String> env,
                           String tavilyApi, String keenableApi) {
+        this(configService, env, tavilyApi, keenableApi, TINYFISH_API);
+    }
+
+    /** 测试入口：额外注入 TinySearch 地址 */
+    WebSearchToolExecutor(AgentConfigService configService, UnaryOperator<String> env,
+                          String tavilyApi, String keenableApi, String tinyfishApi) {
         this.configService = configService;
         this.env = env;
         this.tavilyApi = tavilyApi;
         this.keenableApi = keenableApi;
+        this.tinyfishApi = tinyfishApi;
     }
 
     /** 生效的搜索服务与密钥 */
@@ -69,8 +82,13 @@ public class WebSearchToolExecutor implements ToolExecutor {
             return KEENABLE.equals(provider);
         }
 
+        boolean tinyfish() {
+            return TINYFISH.equals(provider);
+        }
+
         String label() {
-            return keenable() ? "Keenable" : "Tavily";
+            if (keenable()) return "Keenable";
+            return tinyfish() ? "TinySearch" : "Tavily";
         }
     }
 
@@ -108,7 +126,9 @@ public class WebSearchToolExecutor implements ToolExecutor {
                 JSONObject data = JSONUtil.parseObj(cfg.getConfigData());
                 String key = data.getStr("apiKey");
                 if (key != null && !key.isBlank()) {
-                    String provider = KEENABLE.equalsIgnoreCase(data.getStr("provider")) ? KEENABLE : TAVILY;
+                    String saved = data.getStr("provider");
+                    String provider = KEENABLE.equalsIgnoreCase(saved) ? KEENABLE
+                        : TINYFISH.equalsIgnoreCase(saved) ? TINYFISH : TAVILY;
                     return new Credential(provider, key.trim());
                 }
             }
@@ -119,6 +139,8 @@ public class WebSearchToolExecutor implements ToolExecutor {
         if (keenableKey != null && !keenableKey.isBlank()) return new Credential(KEENABLE, keenableKey.trim());
         String tavilyKey = env.apply("TAVILY_API_KEY");
         if (tavilyKey != null && !tavilyKey.isBlank()) return new Credential(TAVILY, tavilyKey.trim());
+        String tinyfishKey = env.apply("TINYFISH_API_KEY");
+        if (tinyfishKey != null && !tinyfishKey.isBlank()) return new Credential(TINYFISH, tinyfishKey.trim());
         return null;
     }
 
@@ -131,14 +153,23 @@ public class WebSearchToolExecutor implements ToolExecutor {
         Credential credential = resolveCredential();
         if (credential == null) {
             return ToolResult.fail(
-                new JSONObject().set("error", "KEENABLE_API_KEY or TAVILY_API_KEY is not set").toString(),
-                "未配置搜索密钥（Keenable 或 Tavily）：请在 Agent 配置中心 · 工具定义 → web_search → 配置 里填写 API Key 并启用该工具");
+                new JSONObject().set("error", "KEENABLE_API_KEY, TAVILY_API_KEY or TINYFISH_API_KEY is not set").toString(),
+                "未配置搜索密钥（Keenable、Tavily 或 TinySearch）：请在 Agent 配置中心 · 工具定义 → web_search → 配置 里填写 API Key 并启用该工具");
         }
         Integer maxResults = args.getInt("max_results");
         if (maxResults == null) maxResults = args.getInt("maxResults");
         if (maxResults == null || maxResults <= 0 || maxResults > 10) maxResults = 5;
 
+        if (credential.tinyfish() && query.strip().length() > TINYFISH_MAX_QUERY_LENGTH) {
+            return ToolResult.fail(
+                new JSONObject().set("error", "query exceeds " + TINYFISH_MAX_QUERY_LENGTH + " characters").toString(),
+                "TinySearch 查询最长 " + TINYFISH_MAX_QUERY_LENGTH + " 字符，请缩短关键词");
+        }
+
         try {
+            if (credential.tinyfish()) {
+                return searchTinyfish(credential, query.strip(), maxResults);
+            }
             JSONObject body = new JSONObject()
                 .set("query", query.strip())
                 .set("max_results", maxResults);
@@ -196,6 +227,44 @@ public class WebSearchToolExecutor implements ToolExecutor {
                 new JSONObject().set("error", e.getMessage()).toString(),
                 "搜索请求失败：" + e.getMessage());
         }
+    }
+
+    /** TinySearch：GET + X-API-Key，单页最多 10 条，摘要字段为 snippet */
+    private ToolResult searchTinyfish(Credential credential, String query, int maxResults) throws Exception {
+        String url = tinyfishApi + "?query=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+        HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(10_000);
+        conn.setReadTimeout((int) TIMEOUT_MS);
+        conn.setRequestProperty("Accept", "application/json");
+        conn.setRequestProperty("X-API-Key", credential.apiKey());
+        conn.setRequestProperty("X-TF-Client-Name", "gaia-workflow-engine");
+        int code = conn.getResponseCode();
+        String respBody = readAll(conn, code >= 400);
+        conn.disconnect();
+        if (code != 200) {
+            log.warn("[web_search] {} HTTP {}: {}", credential.label(), code, respBody.substring(0, Math.min(200, respBody.length())));
+            return ToolResult.fail(
+                new JSONObject().set("error", credential.provider() + " http " + code).toString(),
+                "搜索服务返回 HTTP " + code + "（密钥无效或额度不足，请检查配置）");
+        }
+        JSONArray results = JSONUtil.parseObj(respBody).getJSONArray("results");
+        if (results == null) {
+            return ToolResult.fail(
+                new JSONObject().set("error", "tinyfish response has no results").toString(),
+                "搜索服务返回了无法识别的响应");
+        }
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (Object o : results) {
+            if (count++ >= maxResults) break;
+            JSONObject r = (JSONObject) o;
+            sb.append(r.getStr("title", "")).append('\n')
+              .append(r.getStr("snippet", "")).append('\n')
+              .append(r.getStr("url", "")).append("\n\n");
+        }
+        if (sb.length() == 0) sb.append("No results.");
+        return ToolResult.ok(new JSONObject().set("results", sb.toString().trim()).toString());
     }
 
     private String readAll(HttpURLConnection conn, boolean error) {

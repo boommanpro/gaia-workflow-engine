@@ -55,7 +55,7 @@ const jsonStringify = (val: any): string => {
   }
 };
 
-type SearchProvider = 'keenable' | 'tavily';
+type SearchProvider = 'keenable' | 'tavily' | 'tinyfish';
 
 /** web_search 可选的搜索服务 */
 const SEARCH_PROVIDERS: Record<
@@ -64,6 +64,11 @@ const SEARCH_PROVIDERS: Record<
 > = {
   keenable: { label: 'Keenable', url: 'https://app.keenable.ai', placeholder: 'keen_…' },
   tavily: { label: 'Tavily', url: 'https://app.tavily.com', placeholder: 'tvly-…' },
+  tinyfish: {
+    label: 'TinySearch (TinyFish)',
+    url: 'https://agent.tinyfish.ai/api-keys',
+    placeholder: 'TinyFish API Key',
+  },
 };
 
 const ToolDefinitionTab: React.FC = () => {
@@ -120,7 +125,10 @@ const ToolDefinitionTab: React.FC = () => {
         setApiKeyConfigured(configured);
         // 旧配置没有 provider 字段，一律视为 Tavily
         if (configured) {
-          const provider = saved.provider === 'keenable' ? 'keenable' : 'tavily';
+          const provider: SearchProvider =
+            saved.provider === 'keenable' || saved.provider === 'tinyfish'
+              ? saved.provider
+              : 'tavily';
           setSavedProvider(provider);
           setSearchProvider(provider);
         }
@@ -201,7 +209,7 @@ const ToolDefinitionTab: React.FC = () => {
     // web_search 未配密钥就开启：给出配置入口提示（不阻止，调用时会得到可读指引）
     if (item.toolName === 'web_search' && !item.enabled && !apiKeyConfigured) {
       Toast.warning(
-        'web_search 需要 Keenable 或 Tavily API Key（操作列「配置」），未配置时调用会返回开启指引'
+        'web_search 需要 Keenable、Tavily 或 TinySearch API Key（操作列「配置」），未配置时调用会返回开启指引'
       );
     }
     try {
@@ -429,7 +437,7 @@ const ToolDefinitionTab: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 12.5, color: 'var(--g-text-muted, #666)', lineHeight: 1.7 }}>
             密钥保存到数据库（agent_config），立即生效；也兼容服务端环境变量 KEENABLE_API_KEY /
-            TAVILY_API_KEY（库配置优先）。 获取密钥：
+            TAVILY_API_KEY / TINYFISH_API_KEY（库配置优先）。 获取密钥：
             <a href={SEARCH_PROVIDERS[searchProvider].url} target="_blank" rel="noreferrer">
               {SEARCH_PROVIDERS[searchProvider].url.replace('https://', '')}
             </a>

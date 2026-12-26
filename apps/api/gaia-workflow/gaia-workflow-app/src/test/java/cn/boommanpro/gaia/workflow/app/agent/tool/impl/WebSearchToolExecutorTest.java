@@ -22,12 +22,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("WebSearchToolExecutor：服务选择 + Keenable / Tavily 请求与结果映射")
+@DisplayName("WebSearchToolExecutor：服务选择 + Keenable / Tavily / TinySearch 请求与结果映射")
 class WebSearchToolExecutorTest {
 
     private HttpServer server;
     private String response;
     private String path;
+    private String method;
+    private String rawQuery;
+    private String clientName;
+    private int status = 200;
     private String keenableHeader;
     private String authorization;
     private JSONObject body;
@@ -37,11 +41,15 @@ class WebSearchToolExecutorTest {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", exchange -> {
             path = exchange.getRequestURI().getPath();
+            method = exchange.getRequestMethod();
+            rawQuery = exchange.getRequestURI().getRawQuery();
+            clientName = exchange.getRequestHeaders().getFirst("X-TF-Client-Name");
             keenableHeader = exchange.getRequestHeaders().getFirst("X-API-Key");
             authorization = exchange.getRequestHeaders().getFirst("Authorization");
-            body = JSONUtil.parseObj(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String raw = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            body = raw.isEmpty() ? null : JSONUtil.parseObj(raw);
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
             exchange.close();
         });
@@ -68,7 +76,8 @@ class WebSearchToolExecutorTest {
 
     private WebSearchToolExecutor executor(String configData, Map<String, String> env) {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
-        return new WebSearchToolExecutor(configService(configData), env::get, base + "/tavily", base + "/keenable");
+        return new WebSearchToolExecutor(configService(configData), env::get, base + "/tavily", base + "/keenable",
+            base + "/tinyfish/");
     }
 
     private static JSONObject query() {
@@ -128,5 +137,63 @@ class WebSearchToolExecutorTest {
         assertNull(path);
         response = "{}";
         assertFalse(executor(null, Map.of("KEENABLE_API_KEY", "k1")).execute(query(), null).isSuccess());
+    }
+
+    @Test
+    @DisplayName("TinySearch：GET + X-API-Key、query 编码、snippet 映射并按 max_results 截断")
+    void tinyfishSearch() {
+        response = "{\"query\":\"gaia\",\"results\":["
+            + "{\"position\":1,\"site_name\":\"a.example\",\"title\":\"A\",\"url\":\"https://a.example\",\"snippet\":\"first\"},"
+            + "{\"position\":2,\"title\":\"B\",\"url\":\"https://b.example\",\"snippet\":\"second\"},"
+            + "{\"position\":3,\"title\":\"C\",\"url\":\"https://c.example\",\"snippet\":\"third\"},"
+            + "{\"position\":4,\"title\":\"D\",\"url\":\"https://d.example\",\"snippet\":\"fourth\"}],"
+            + "\"total_results\":4,\"page\":0}";
+        JSONObject args = new JSONObject().set("query", " gaia 工作流 & more ").set("max_results", 3);
+        ToolResult result = executor(null, Map.of("TINYFISH_API_KEY", "tf1")).execute(args, null);
+
+        assertTrue(result.isSuccess());
+        assertEquals("GET", method);
+        assertEquals("/tinyfish/", path);
+        assertEquals("query=" + java.net.URLEncoder.encode("gaia 工作流 & more", StandardCharsets.UTF_8), rawQuery);
+        assertEquals("tf1", keenableHeader);
+        assertEquals("gaia-workflow-engine", clientName);
+        assertNull(authorization);
+        assertNull(body);
+        String text = result.toString();
+        for (String expected : new String[]{"A", "https://a.example", "first", "C", "third"}) {
+            assertTrue(text.contains(expected), expected);
+        }
+        assertFalse(text.contains("fourth"));
+    }
+
+    @Test
+    @DisplayName("TinySearch：库配置 provider=tinyfish 生效；环境变量排在 Keenable、Tavily 之后")
+    void resolvesTinyfishProvider() {
+        assertEquals(new WebSearchToolExecutor.Credential("tinyfish", "db"),
+            executor("{\"apiKey\":\"db\",\"provider\":\"tinyfish\"}", Map.of("TAVILY_API_KEY", "t1")).resolveCredential());
+        assertEquals(new WebSearchToolExecutor.Credential("tinyfish", "tf1"),
+            executor(null, Map.of("TINYFISH_API_KEY", "tf1")).resolveCredential());
+        assertEquals(new WebSearchToolExecutor.Credential("tavily", "t1"),
+            executor(null, Map.of("TAVILY_API_KEY", "t1", "TINYFISH_API_KEY", "tf1")).resolveCredential());
+    }
+
+    @Test
+    @DisplayName("TinySearch：401、缺少 results、超长 query 返回失败且不泄露密钥")
+    void tinyfishFailures() {
+        status = 401;
+        response = "{\"error\":{\"code\":\"INVALID_API_KEY\",\"message\":\"Invalid or expired API key\"}}";
+        ToolResult unauthorized = executor(null, Map.of("TINYFISH_API_KEY", "tf_secret")).execute(query(), null);
+        assertFalse(unauthorized.isSuccess());
+        assertTrue(unauthorized.toString().contains("401"));
+        assertFalse(unauthorized.toString().contains("tf_secret"));
+
+        status = 200;
+        response = "{}";
+        assertFalse(executor(null, Map.of("TINYFISH_API_KEY", "tf1")).execute(query(), null).isSuccess());
+
+        path = null;
+        JSONObject tooLong = new JSONObject().set("query", "x".repeat(2_001));
+        assertFalse(executor(null, Map.of("TINYFISH_API_KEY", "tf1")).execute(tooLong, null).isSuccess());
+        assertNull(path);
     }
 }
