@@ -109,7 +109,7 @@ const ToolDefinitionTab: React.FC = () => {
     // 审计 console 清零：改用 list 接口判存——未配置时 GET 单键会 404，
     // 浏览器把 404 记为 console error；list 恒为 200。
     agentApi
-      .listConfigs('tool')
+      .listConfigs('tool_config')
       .then((configs) => {
         const cfg = (configs || []).find((c: any) => c.configKey === 'tool:web_search');
         const saved = cfg?.configData
@@ -236,12 +236,16 @@ const ToolDefinitionTab: React.FC = () => {
     }
     setSavingKey(true);
     try {
-      await agentApi.saveConfig({
-        configType: 'tool_config',
-        configKey: 'tool:web_search',
-        title: `web_search · ${SEARCH_PROVIDERS[searchProvider].label}`,
-        configData: JSON.stringify({ apiKey: key, provider: searchProvider }),
-      });
+      // 已有配置时须立即生效，否则只新增历史版本、切换服务不生效
+      await agentApi.saveConfig(
+        {
+          configType: 'tool_config',
+          configKey: 'tool:web_search',
+          title: `web_search · ${SEARCH_PROVIDERS[searchProvider].label}`,
+          configData: JSON.stringify({ apiKey: key, provider: searchProvider }),
+        },
+        true
+      );
       Toast.success('密钥已保存，立即生效（工具开关仍需开启才可用）');
       setKeyVisible(false);
       setApiKeyConfigured(true);

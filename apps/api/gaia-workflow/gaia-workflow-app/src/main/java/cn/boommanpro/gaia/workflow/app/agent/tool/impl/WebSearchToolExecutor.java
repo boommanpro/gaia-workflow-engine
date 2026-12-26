@@ -62,12 +62,6 @@ public class WebSearchToolExecutor implements ToolExecutor {
 
     /** 测试入口：注入环境变量读取与服务地址 */
     WebSearchToolExecutor(AgentConfigService configService, UnaryOperator<String> env,
-                          String tavilyApi, String keenableApi) {
-        this(configService, env, tavilyApi, keenableApi, TINYFISH_API);
-    }
-
-    /** 测试入口：额外注入 TinySearch 地址 */
-    WebSearchToolExecutor(AgentConfigService configService, UnaryOperator<String> env,
                           String tavilyApi, String keenableApi, String tinyfishApi) {
         this.configService = configService;
         this.env = env;
@@ -197,10 +191,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
             String respBody = readAll(conn, code >= 400);
             conn.disconnect();
             if (code != 200) {
-                log.warn("[web_search] {} HTTP {}: {}", credential.label(), code, respBody.substring(0, Math.min(200, respBody.length())));
-                return ToolResult.fail(
-                    new JSONObject().set("error", credential.provider() + " http " + code).toString(),
-                    "搜索服务返回 HTTP " + code + "（密钥无效或额度不足，请检查配置）");
+                return httpFailure(credential, code, respBody);
             }
             JSONArray results = JSONUtil.parseObj(respBody).getJSONArray("results");
             if (results == null && credential.keenable()) {
@@ -209,18 +200,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
                     "搜索服务返回了无法识别的响应");
             }
             String contentField = credential.keenable() ? "snippet" : "content";
-            StringBuilder sb = new StringBuilder();
-            if (results == null || results.isEmpty()) {
-                sb.append("No results.");
-            } else {
-                for (Object o : results) {
-                    JSONObject r = (JSONObject) o;
-                    sb.append(r.getStr("title", "")).append('\n')
-                      .append(r.getStr(contentField, "")).append('\n')
-                      .append(r.getStr("url", "")).append("\n\n");
-                }
-            }
-            return ToolResult.ok(new JSONObject().set("results", sb.toString().trim()).toString());
+            return formatResults(results, contentField, Integer.MAX_VALUE);
         } catch (Exception e) {
             log.warn("[web_search] 调用失败：{}", e.getMessage());
             return ToolResult.fail(
@@ -234,6 +214,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
         String url = tinyfishApi + "?query=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
         HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
         conn.setRequestMethod("GET");
+        conn.setInstanceFollowRedirects(false);
         conn.setConnectTimeout(10_000);
         conn.setReadTimeout((int) TIMEOUT_MS);
         conn.setRequestProperty("Accept", "application/json");
@@ -243,10 +224,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
         String respBody = readAll(conn, code >= 400);
         conn.disconnect();
         if (code != 200) {
-            log.warn("[web_search] {} HTTP {}: {}", credential.label(), code, respBody.substring(0, Math.min(200, respBody.length())));
-            return ToolResult.fail(
-                new JSONObject().set("error", credential.provider() + " http " + code).toString(),
-                "搜索服务返回 HTTP " + code + "（密钥无效或额度不足，请检查配置）");
+            return httpFailure(credential, code, respBody);
         }
         JSONArray results = JSONUtil.parseObj(respBody).getJSONArray("results");
         if (results == null) {
@@ -254,14 +232,29 @@ public class WebSearchToolExecutor implements ToolExecutor {
                 new JSONObject().set("error", "tinyfish response has no results").toString(),
                 "搜索服务返回了无法识别的响应");
         }
+        return formatResults(results, "snippet", maxResults);
+    }
+
+    private ToolResult httpFailure(Credential credential, int code, String respBody) {
+        log.warn("[web_search] {} HTTP {}: {}", credential.label(), code, respBody.substring(0, Math.min(200, respBody.length())));
+        return ToolResult.fail(
+            new JSONObject().set("error", credential.provider() + " http " + code).toString(),
+            "搜索服务返回 HTTP " + code + "（密钥无效或额度不足，请检查配置）");
+    }
+
+    /** 标题 + 摘要 + 链接；跳过非对象条目，最多 limit 条 */
+    private static ToolResult formatResults(JSONArray results, String contentField, int limit) {
         StringBuilder sb = new StringBuilder();
         int count = 0;
-        for (Object o : results) {
-            if (count++ >= maxResults) break;
-            JSONObject r = (JSONObject) o;
-            sb.append(r.getStr("title", "")).append('\n')
-              .append(r.getStr("snippet", "")).append('\n')
-              .append(r.getStr("url", "")).append("\n\n");
+        if (results != null) {
+            for (Object o : results) {
+                if (count >= limit) break;
+                if (!(o instanceof JSONObject r)) continue;
+                count++;
+                sb.append(r.getStr("title", "")).append('\n')
+                  .append(r.getStr(contentField, "")).append('\n')
+                  .append(r.getStr("url", "")).append("\n\n");
+            }
         }
         if (sb.length() == 0) sb.append("No results.");
         return ToolResult.ok(new JSONObject().set("results", sb.toString().trim()).toString());

@@ -144,6 +144,7 @@ class WebSearchToolExecutorTest {
     void tinyfishSearch() {
         response = "{\"query\":\"gaia\",\"results\":["
             + "{\"position\":1,\"site_name\":\"a.example\",\"title\":\"A\",\"url\":\"https://a.example\",\"snippet\":\"first\"},"
+            + "null,7,"
             + "{\"position\":2,\"title\":\"B\",\"url\":\"https://b.example\",\"snippet\":\"second\"},"
             + "{\"position\":3,\"title\":\"C\",\"url\":\"https://c.example\",\"snippet\":\"third\"},"
             + "{\"position\":4,\"title\":\"D\",\"url\":\"https://d.example\",\"snippet\":\"fourth\"}],"
