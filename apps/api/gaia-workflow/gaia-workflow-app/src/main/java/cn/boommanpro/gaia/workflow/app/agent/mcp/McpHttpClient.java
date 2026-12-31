@@ -3,19 +3,29 @@ package cn.boommanpro.gaia.workflow.app.agent.mcp;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.google.common.io.ByteStreams;
 import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -37,6 +47,9 @@ public class McpHttpClient implements McpTransportClient {
     private final String url;
     private final Map<String, String> headers;
     private final boolean sseMode;
+    private final boolean fixedEndpoint;
+    private String protocolVersion;
+    private long deadline;
     private final AtomicLong idSeq = new AtomicLong();
     private final Map<Long, CompletableFuture<JSONObject>> pending = new ConcurrentHashMap<>();
 
@@ -48,10 +61,81 @@ public class McpHttpClient implements McpTransportClient {
     private volatile boolean closed;
 
     public McpHttpClient(String serverName, String url, Map<String, String> headers, boolean sseMode) {
+        this(serverName, url, headers, sseMode, false);
+    }
+
+    /** 内置免密钥服务只向固定端点发请求，不继承自定义 MCP 配置。 */
+    public static McpHttpClient fixedEndpoint(String name, String url) {
+        return new McpHttpClient(name, url, Map.of(), false, true);
+    }
+
+    private McpHttpClient(String serverName, String url, Map<String, String> headers, boolean sseMode, boolean fixedEndpoint) {
+        this.fixedEndpoint = fixedEndpoint;
         this.serverName = serverName;
         this.url = url;
         this.headers = headers == null ? Map.of() : headers;
         this.sseMode = sseMode;
+    }
+
+    /** JDK HttpClient 默认无 CookieHandler、Authenticator，不使用 JVM 的全局登录状态。 */
+    private static final class FixedEndpoint {
+        static final int MAX_BYTES = 128 * 1024;
+        static final HttpClient HTTP = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+        static final ScheduledThreadPoolExecutor TIMER = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = new Thread(task, "mcp-deadline");
+            thread.setDaemon(true);
+            return thread;
+        });
+        static {
+            TIMER.setRemoveOnCancelPolicy(true);
+        }
+    }
+
+    /** 从握手到关闭共享一个截止时间；即使 SSE 一直发送心跳也要中止读取。 */
+    private JSONObject fixedRequest(JSONObject rpc, long timeoutMs) throws Exception {
+        long now = System.nanoTime();
+        long budget = TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+        if (deadline == 0) deadline = now + budget;
+        long end = now + Math.min(deadline - now, budget);
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url))
+            .header("Accept", "application/json, text/event-stream");
+        if (sessionId != null) builder.header("Mcp-Session-Id", sessionId);
+        if (protocolVersion != null) builder.header("MCP-Protocol-Version", protocolVersion);
+        if (rpc == null) builder.DELETE();
+        else builder.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(rpc.toString()));
+        HttpClient client = FixedEndpoint.HTTP;
+        builder.timeout(Duration.ofNanos(remaining(end)));
+        HttpResponse<InputStream> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream body = response.body()) {
+            if (response.statusCode() / 100 != 2) throw new IOException("MCP HTTP " + response.statusCode());
+            if (rpc == null || !rpc.containsKey("id")) return null;
+            var timeout = FixedEndpoint.TIMER.schedule(() -> {
+                try { body.close(); } catch (IOException ignored) { }
+            }, remaining(end), TimeUnit.NANOSECONDS);
+            try {
+                JSONObject reply;
+                if (response.headers().firstValue("Content-Type").orElse("").contains("text/event-stream")) {
+                    reply = takeFromSse(ByteStreams.limit(body, FixedEndpoint.MAX_BYTES), rpc.getLong("id"));
+                } else {
+                    byte[] bytes = body.readNBytes(FixedEndpoint.MAX_BYTES + 1);
+                    if (bytes.length > FixedEndpoint.MAX_BYTES) throw new IOException("MCP response too large");
+                    reply = JSONUtil.parseObj(new String(bytes, StandardCharsets.UTF_8));
+                }
+                remaining(end);
+                if (!"2.0".equals(reply.getStr("jsonrpc")) || !rpc.getLong("id").equals(reply.getLong("id"))
+                        || reply.containsKey("error")) throw new IOException("Invalid MCP response");
+                sessionId = response.headers().firstValue("Mcp-Session-Id").orElse(sessionId);
+                return reply.getJSONObject("result");
+            } finally {
+                timeout.cancel(false);
+            }
+        }
+    }
+
+    private static long remaining(long end) throws HttpTimeoutException {
+        long nanos = end - System.nanoTime();
+        if (nanos <= 0) throw new HttpTimeoutException("MCP deadline exceeded");
+        return nanos;
     }
 
     /* ---------------- 传输层 ---------------- */
@@ -104,6 +188,7 @@ public class McpHttpClient implements McpTransportClient {
         long id = idSeq.incrementAndGet();
         JSONObject req = new JSONObject().set("jsonrpc", "2.0").set("id", id).set("method", method);
         if (params != null) req.set("params", params);
+        if (fixedEndpoint) return fixedRequest(req, timeoutMs);
         if (sseMode) {
             CompletableFuture<JSONObject> future = new CompletableFuture<>();
             pending.put(id, future);
@@ -135,7 +220,11 @@ public class McpHttpClient implements McpTransportClient {
         String contentType = conn.getContentType() == null ? "" : conn.getContentType();
         JSONObject resp;
         if (contentType.contains("text/event-stream")) {
-            resp = takeFromSse(conn, id);
+            try {
+                resp = takeFromSse(conn.getInputStream(), id);
+            } finally {
+                conn.disconnect();
+            }
         } else {
             String body = readAll(conn);
             conn.disconnect();
@@ -148,9 +237,9 @@ public class McpHttpClient implements McpTransportClient {
     }
 
     /** streamable 事件流：读到与本请求 id 匹配的响应为止 */
-    private JSONObject takeFromSse(HttpURLConnection conn, long expectId) throws Exception {
+    private JSONObject takeFromSse(InputStream stream, long expectId) throws Exception {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-            conn.getInputStream(), StandardCharsets.UTF_8))) {
+            stream, StandardCharsets.UTF_8))) {
             String event = null;
             StringBuilder data = new StringBuilder();
             String line;
@@ -159,7 +248,6 @@ public class McpHttpClient implements McpTransportClient {
                     if (data.length() > 0 && ("message".equals(event) || event == null)) {
                         JSONObject resp = JSONUtil.parseObj(data.toString());
                         if (Long.valueOf(expectId).equals(resp.getLong("id"))) {
-                            conn.disconnect();
                             return resp;
                         }
                     }
@@ -171,15 +259,14 @@ public class McpHttpClient implements McpTransportClient {
                     data.append(line.substring(5).trim());
                 }
             }
-        } finally {
-            conn.disconnect();
         }
         throw new RuntimeException("MCP 事件流结束前未取到响应 id=" + expectId);
     }
 
     private void notification(String method) throws Exception {
         JSONObject req = new JSONObject().set("jsonrpc", "2.0").set("method", method);
-        post(sseMode ? messageEndpoint : url, req.toString());
+        if (fixedEndpoint) fixedRequest(req, Long.MAX_VALUE);
+        else post(sseMode ? messageEndpoint : url, req.toString());
     }
 
     private String readAll(HttpURLConnection conn) {
@@ -206,7 +293,12 @@ public class McpHttpClient implements McpTransportClient {
             .set("capabilities", new JSONObject())
             .set("clientInfo", new JSONObject().set("name", "gaia-workflow").set("version", "1.0.0"));
         JSONObject result = request("initialize", params, timeoutMs);
-        if (result != null) {
+        if (fixedEndpoint) {
+            if (result == null || !params.getStr("protocolVersion").equals(result.getStr("protocolVersion"))) {
+                throw new IOException("Unsupported MCP protocol");
+            }
+            protocolVersion = result.getStr("protocolVersion");
+        } else if (result != null) {
             log.info("[mcp:{}:{}] initialized: server={} protocol={}", serverName, sseMode ? "sse" : "http",
                 result.getJSONObject("serverInfo"), result.getStr("protocolVersion"));
         }
@@ -313,6 +405,10 @@ public class McpHttpClient implements McpTransportClient {
         // streamable：尽力通知服务端结束会话
         if (!sseMode && sessionId != null) {
             try {
+                if (fixedEndpoint) {
+                    fixedRequest(null, Long.MAX_VALUE);
+                    return;
+                }
                 HttpURLConnection conn = open(url, "DELETE");
                 conn.setRequestProperty("Mcp-Session-Id", sessionId);
                 conn.getResponseCode();

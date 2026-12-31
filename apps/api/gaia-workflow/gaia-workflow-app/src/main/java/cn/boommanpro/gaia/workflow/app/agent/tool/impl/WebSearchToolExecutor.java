@@ -2,9 +2,12 @@ package cn.boommanpro.gaia.workflow.app.agent.tool.impl;
 
 import cn.boommanpro.gaia.workflow.app.agent.core.AgentRunContext;
 import cn.boommanpro.gaia.workflow.app.agent.core.ExecutionSurface;
+import cn.boommanpro.gaia.workflow.app.agent.mcp.McpHttpClient;
+import cn.boommanpro.gaia.workflow.app.agent.tool.ToolArgsValidator;
 import cn.boommanpro.gaia.workflow.app.agent.tool.ToolExecutor;
 import cn.boommanpro.gaia.workflow.app.agent.tool.ToolGroup;
 import cn.boommanpro.gaia.workflow.app.agent.tool.ToolResult;
+import cn.boommanpro.gaia.workflow.app.service.AgentToolRegistry;
 import cn.boommanpro.gaia.workflow.infra.manage.entity.AgentConfig;
 import cn.boommanpro.gaia.workflow.infra.manage.service.AgentConfigService;
 import cn.hutool.json.JSONArray;
@@ -19,19 +22,21 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
 /**
- * web_search —— 联网搜索（Keenable / Tavily / TinySearch）。
+ * web_search —— 联网搜索（Keenable / Tavily / TinySearch / Parallel MCP）。
  *
  * <p>服务与密钥来源（前端「工具定义 → web_search → 配置」优先）：
  * agent_config 表 {@code tool:web_search} 的 configData.apiKey + configData.provider
  * （缺省 provider = tavily，兼容已保存的旧配置）→ 环境变量 KEENABLE_API_KEY → TAVILY_API_KEY → TINYFISH_API_KEY 兜底。
  * 不复用 harness 内置 WebSearchTool —— 它只读环境变量，无法承接前端配置的密钥。
- * 默认关闭（工具定义 seed 以 disabled 落库），配好密钥后自行开启。</p>
+ * 默认关闭；仅显式选择 Parallel 时免密钥，且不读取或回退到其他服务的密钥。</p>
  */
 @Slf4j
 @Component
@@ -41,6 +46,9 @@ public class WebSearchToolExecutor implements ToolExecutor {
     static final String TAVILY = "tavily";
     static final String KEENABLE = "keenable";
     static final String TINYFISH = "tinyfish";
+    static final String PARALLEL = "parallel";
+    private static final int MAX_PARALLEL_BYTES = 32 * 1024;
+    static final String PARALLEL_API = "https://mcp.parallel.ai/mcp?tools=web_search";
     private static final String TAVILY_API = "https://api.tavily.com/search";
     private static final String KEENABLE_API = "https://api.keenable.ai/v1/search";
     private static final String TINYFISH_API = "https://api.search.tinyfish.ai/";
@@ -54,15 +62,21 @@ public class WebSearchToolExecutor implements ToolExecutor {
     private final String tavilyApi;
     private final String keenableApi;
     private final String tinyfishApi;
+    private final String parallelApi;
+    private final BooleanSupplier searchEnabled;
 
     @Autowired
-    public WebSearchToolExecutor(AgentConfigService configService) {
-        this(configService, System::getenv, TAVILY_API, KEENABLE_API, TINYFISH_API);
+    public WebSearchToolExecutor(AgentConfigService configService, AgentToolRegistry registry) {
+        this(configService, System::getenv, TAVILY_API, KEENABLE_API, TINYFISH_API, PARALLEL_API,
+            () -> registry.getToolDefinitions().stream().anyMatch(d -> "web_search".equals(d.getToolName())));
     }
 
-    /** 测试入口：注入环境变量读取与服务地址 */
+    /** 测试入口：注入环境变量读取、服务地址与工具开关 */
     WebSearchToolExecutor(AgentConfigService configService, UnaryOperator<String> env,
-                          String tavilyApi, String keenableApi, String tinyfishApi) {
+                          String tavilyApi, String keenableApi, String tinyfishApi,
+                          String parallelApi, BooleanSupplier searchEnabled) {
+        this.parallelApi = parallelApi;
+        this.searchEnabled = searchEnabled;
         this.configService = configService;
         this.env = env;
         this.tavilyApi = tavilyApi;
@@ -81,6 +95,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
         }
 
         String label() {
+            if (PARALLEL.equals(provider)) return "Parallel";
             if (keenable()) return "Keenable";
             return tinyfish() ? "TinySearch" : "Tavily";
         }
@@ -103,7 +118,7 @@ public class WebSearchToolExecutor implements ToolExecutor {
 
     @Override
     public String description() {
-        return "联网搜索：关键词 → 标题+摘要+链接（密钥在 Agent 配置中心 · 工具定义页配置）";
+        return "联网搜索：关键词 → 标题+摘要+链接（在 Agent 配置中心 · 工具定义页选择服务）";
     }
 
     @Override
@@ -118,9 +133,10 @@ public class WebSearchToolExecutor implements ToolExecutor {
                 .eq("config_key", CONFIG_KEY).last("LIMIT 1"));
             if (cfg != null && cfg.getConfigData() != null) {
                 JSONObject data = JSONUtil.parseObj(cfg.getConfigData());
+                String saved = data.getStr("provider");
+                if (PARALLEL.equals(saved)) return new Credential(PARALLEL, null);
                 String key = data.getStr("apiKey");
                 if (key != null && !key.isBlank()) {
-                    String saved = data.getStr("provider");
                     String provider = KEENABLE.equalsIgnoreCase(saved) ? KEENABLE
                         : TINYFISH.equalsIgnoreCase(saved) ? TINYFISH : TAVILY;
                     return new Credential(provider, key.trim());
@@ -140,20 +156,24 @@ public class WebSearchToolExecutor implements ToolExecutor {
 
     @Override
     public ToolResult execute(JSONObject args, AgentRunContext context) {
-        String query = args.getStr("query");
-        if (query == null || query.isBlank()) {
-            return ToolResult.invalidArgs(null, "query is required");
+        if (args == null || !(args.get("query") instanceof String query) || query.isBlank()) {
+            return ToolResult.invalidArgs(java.util.List.of(
+                new ToolArgsValidator.Violation("query", "query is required", "请输入搜索关键词")), "query is required");
         }
         Credential credential = resolveCredential();
         if (credential == null) {
             return ToolResult.fail(
                 new JSONObject().set("error", "KEENABLE_API_KEY, TAVILY_API_KEY or TINYFISH_API_KEY is not set").toString(),
-                "未配置搜索密钥（Keenable、Tavily 或 TinySearch）：请在 Agent 配置中心 · 工具定义 → web_search → 配置 里填写 API Key 并启用该工具");
+                "请在 Agent 配置中心 · 工具定义 → web_search → 配置 中选择免密钥服务或填写搜索密钥，并启用该工具");
         }
         Integer maxResults = args.getInt("max_results");
         if (maxResults == null) maxResults = args.getInt("maxResults");
         if (maxResults == null || maxResults <= 0 || maxResults > 10) maxResults = 5;
 
+        if (PARALLEL.equals(credential.provider())) {
+            if (!searchEnabled.getAsBoolean()) return ToolResult.rejected("web_search 未开启");
+            return searchParallel(query.strip(), maxResults);
+        }
         if (credential.tinyfish() && query.strip().length() > TINYFISH_MAX_QUERY_LENGTH) {
             return ToolResult.fail(
                 new JSONObject().set("error", "query exceeds " + TINYFISH_MAX_QUERY_LENGTH + " characters").toString(),
@@ -207,6 +227,98 @@ public class WebSearchToolExecutor implements ToolExecutor {
                 new JSONObject().set("error", e.getMessage()).toString(),
                 "搜索请求失败：" + e.getMessage());
         }
+    }
+
+    private ToolResult searchParallel(String query, int limit) {
+        McpHttpClient client = McpHttpClient.fixedEndpoint(PARALLEL, parallelApi);
+        try {
+            client.initialize(TIMEOUT_MS);
+            JSONObject result = client.callTool("web_search", new JSONObject()
+                .set("objective", query).set("search_queries", new JSONArray().put(query)), TIMEOUT_MS);
+            if (result != null && !result.getBool("isError", false)) {
+                String text = parallelResults(result, limit);
+                String payload = new JSONObject().set("results", text).toString();
+                if (!text.isBlank() && payload.getBytes(StandardCharsets.UTF_8).length <= MAX_PARALLEL_BYTES) {
+                    return ToolResult.ok(payload);
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception ignored) {
+            // 不回显服务端错误正文，不向其他服务重发搜索词。
+        } finally {
+            client.close();
+        }
+        return ToolResult.fail("{\"error\":\"parallel search failed\"}", "Parallel 搜索失败，请稍后重试");
+    }
+
+    private static final java.util.regex.Pattern SOURCE_URL =
+        java.util.regex.Pattern.compile("(?i)https?://[^\\s<>]+");
+
+    private static boolean validSource(String url) {
+        try {
+            URI uri = URI.create(url);
+            return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                && uri.getHost() != null && uri.getRawUserInfo() == null
+                && !uri.getRawAuthority().endsWith(":") && uri.getPort() != 0 && uri.getPort() <= 65535;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
+    /** MCP 可返回结构化结果，也可将多条带来源的搜索结果放在同一文本块。 */
+    private static String parallelResults(JSONObject result, int limit) {
+        JSONObject structured = result.getJSONObject("structuredContent");
+        JSONArray content = result.getJSONArray("content");
+        if (structured == null && content != null && content.size() == 1) {
+            String text = content.getJSONObject(0).getStr("text", "").strip();
+            if (text.startsWith("{")) structured = JSONUtil.parseObj(text);
+        }
+        StringBuilder out = new StringBuilder();
+        int count = 0;
+        if (structured != null && structured.get("results") instanceof JSONArray results) {
+            if (results.isEmpty()) return "No results.";
+            for (Object item : results) {
+                if (!(item instanceof JSONObject row)) continue;
+                String url = row.getStr("url", "");
+                if (!validSource(url)) continue;
+                out.append(row.getStr("title", "")).append('\n');
+                if (row.get("excerpts") instanceof JSONArray excerpts) {
+                    for (Object excerpt : excerpts) out.append(excerpt).append('\n');
+                }
+                out.append(url).append("\n\n");
+                if (++count == limit) break;
+            }
+        } else if (content != null) {
+            blocks: for (Object item : content) {
+                if (!(item instanceof JSONObject block) || !"text".equals(block.getStr("type"))) continue;
+                for (String entry : block.getStr("text", "").split("(?m)(?=^#{1,3} |^Title: )")) {
+                    var urls = SOURCE_URL.matcher(entry);
+                    int before = count;
+                    while (urls.find()) {
+                        if (count == limit) {
+                            entry = entry.substring(0, urls.start());
+                            break;
+                        }
+                        count++;
+                    }
+                    if (before == count) continue;
+                    out.append(entry.strip()).append("\n\n");
+                    if (count == limit) break blocks;
+                }
+            }
+        }
+        if (out.length() > MAX_PARALLEL_BYTES) return "";
+        String text = out.toString().strip();
+        var links = SOURCE_URL.matcher(text);
+        while (links.find()) {
+            String link = links.group();
+            if (links.start() > 0 && text.charAt(links.start() - 1) == '(' && link.endsWith(")")) {
+                link = link.substring(0, link.length() - 1);
+            }
+            if (!validSource(link)) return "";
+        }
+        return text;
     }
 
     /** TinySearch：GET + X-API-Key，单页最多 10 条，摘要字段为 snippet */
