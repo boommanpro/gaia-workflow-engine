@@ -55,7 +55,7 @@ const jsonStringify = (val: any): string => {
   }
 };
 
-type SearchProvider = 'keenable' | 'tavily' | 'tinyfish';
+type SearchProvider = 'keenable' | 'tavily' | 'tinyfish' | 'parallel';
 
 /** web_search 可选的搜索服务 */
 const SEARCH_PROVIDERS: Record<
@@ -69,6 +69,7 @@ const SEARCH_PROVIDERS: Record<
     url: 'https://agent.tinyfish.ai/api-keys',
     placeholder: 'TinyFish API Key',
   },
+  parallel: { label: 'Parallel MCP（免密钥）', url: '', placeholder: '' },
 };
 
 const ToolDefinitionTab: React.FC = () => {
@@ -80,10 +81,10 @@ const ToolDefinitionTab: React.FC = () => {
   /** 分组过滤（多选）：默认只看内置两组；mcp:服务器名 为 MCP 细分项 */
   const [groupFilter, setGroupFilter] = useState<string[]>(['common', 'workflow']);
   const [modalVisible, setModalVisible] = useState(false);
-  // web_search 密钥配置（agent_config: tool:web_search → {apiKey}）
+  // 搜索服务配置与工具启停分开保存
   const [keyVisible, setKeyVisible] = useState(false);
   const [apiKeyValue, setApiKeyValue] = useState('');
-  const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
+  const configured = savedProvider !== null;
   const [savingKey, setSavingKey] = useState(false);
   const [form, setForm] = useState<ToolDefItem>({
     toolName: '',
@@ -105,7 +106,7 @@ const ToolDefinitionTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-    // web_search 密钥配置状态（不阻塞主列表）。
+    // web_search 服务配置状态（不阻塞主列表）。
     // 审计 console 清零：改用 list 接口判存——未配置时 GET 单键会 404，
     // 浏览器把 404 记为 console error；list 恒为 200。
     agentApi
@@ -121,19 +122,19 @@ const ToolDefinitionTab: React.FC = () => {
               }
             })()
           : null;
-        const configured = !!(saved?.apiKey && String(saved.apiKey).trim());
-        setApiKeyConfigured(configured);
-        // 旧配置没有 provider 字段，一律视为 Tavily
-        if (configured) {
-          const provider: SearchProvider =
-            saved.provider === 'keenable' || saved.provider === 'tinyfish'
-              ? saved.provider
-              : 'tavily';
+        // 旧配置仅有密钥时沿用 Tavily；免密钥服务必须显式选择。
+        const provider = saved?.provider;
+        if (provider === 'parallel') {
           setSavedProvider(provider);
-          setSearchProvider(provider);
+        } else if (saved?.apiKey && String(saved.apiKey).trim()) {
+          setSavedProvider(
+            provider === 'keenable' || provider === 'tinyfish' ? provider : 'tavily'
+          );
+        } else {
+          setSavedProvider(null);
         }
       })
-      .catch(() => setApiKeyConfigured(false));
+      .catch(() => setSavedProvider(null));
   }, []);
 
   useEffect(() => {
@@ -206,11 +207,9 @@ const ToolDefinitionTab: React.FC = () => {
   };
 
   const toggleEnabled = async (item: ToolDefItem) => {
-    // web_search 未配密钥就开启：给出配置入口提示（不阻止，调用时会得到可读指引）
-    if (item.toolName === 'web_search' && !item.enabled && !apiKeyConfigured) {
-      Toast.warning(
-        'web_search 需要 Keenable、Tavily 或 TinySearch API Key（操作列「配置」），未配置时调用会返回开启指引'
-      );
+    // web_search 未配置服务就开启：给出配置入口提示（不阻止，调用时会得到可读指引）
+    if (item.toolName === 'web_search' && !item.enabled && !configured) {
+      Toast.warning('请在操作列「配置」中选择搜索服务，或在服务端配置搜索密钥');
     }
     try {
       await agentApi.setToolDefinitionEnabled(item.toolName, !item.enabled);
@@ -230,7 +229,8 @@ const ToolDefinitionTab: React.FC = () => {
 
   const saveApiKey = async () => {
     const key = apiKeyValue.trim();
-    if (!key) {
+    const keyless = searchProvider === 'parallel';
+    if (!keyless && !key) {
       Toast.warning(`请填写 ${SEARCH_PROVIDERS[searchProvider].label} API Key`);
       return;
     }
@@ -242,13 +242,15 @@ const ToolDefinitionTab: React.FC = () => {
           configType: 'tool_config',
           configKey: 'tool:web_search',
           title: `web_search · ${SEARCH_PROVIDERS[searchProvider].label}`,
-          configData: JSON.stringify({ apiKey: key, provider: searchProvider }),
+          configData: JSON.stringify({
+            provider: searchProvider,
+            apiKey: keyless ? undefined : key,
+          }),
         },
         true
       );
-      Toast.success('密钥已保存，立即生效（工具开关仍需开启才可用）');
+      Toast.success('搜索服务已保存，立即生效（工具开关仍需开启才可用）');
       setKeyVisible(false);
-      setApiKeyConfigured(true);
       setSavedProvider(searchProvider);
     } catch (e) {
       Toast.error(`保存失败: ${(e as Error).message}`);
@@ -298,11 +300,11 @@ const ToolDefinitionTab: React.FC = () => {
               size="small"
               theme="borderless"
               style={{
-                color: apiKeyConfigured ? 'var(--g-success, #1f9d61)' : 'var(--g-warn, #c98a0a)',
+                color: configured ? 'var(--g-success, #1f9d61)' : 'var(--g-warn, #c98a0a)',
               }}
               onClick={openKeyConfig}
             >
-              配置{apiKeyConfigured ? '✓' : ''}
+              配置{configured ? '✓' : ''}
             </Button>
           )}
           <Button
@@ -440,19 +442,28 @@ const ToolDefinitionTab: React.FC = () => {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 12.5, color: 'var(--g-text-muted, #666)', lineHeight: 1.7 }}>
-            密钥保存到数据库（agent_config），立即生效；也兼容服务端环境变量 KEENABLE_API_KEY /
-            TAVILY_API_KEY / TINYFISH_API_KEY（库配置优先）。 获取密钥：
-            <a href={SEARCH_PROVIDERS[searchProvider].url} target="_blank" rel="noreferrer">
-              {SEARCH_PROVIDERS[searchProvider].url.replace('https://', '')}
-            </a>
+            {searchProvider === 'parallel' ? (
+              '免密钥，有速率限制。启用后，搜索词会发送至 Parallel，请勿输入敏感信息。'
+            ) : (
+              <>
+                密钥保存到数据库（agent_config），立即生效；也兼容服务端环境变量 KEENABLE_API_KEY /
+                TAVILY_API_KEY / TINYFISH_API_KEY（库配置优先）。 获取密钥：
+                <a href={SEARCH_PROVIDERS[searchProvider].url} target="_blank" rel="noreferrer">
+                  {SEARCH_PROVIDERS[searchProvider].url.replace('https://', '')}
+                </a>
+              </>
+            )}
           </div>
           <div>
             <Typography.Text strong style={{ fontSize: 13 }}>
               搜索服务
             </Typography.Text>
-            <Select
+            <Select<SearchProvider>
               value={searchProvider}
-              onChange={(v) => setSearchProvider(v as SearchProvider)}
+              onChange={(v) => {
+                setApiKeyValue('');
+                setSearchProvider(v as SearchProvider);
+              }}
               optionList={(Object.keys(SEARCH_PROVIDERS) as SearchProvider[]).map((value) => ({
                 value,
                 label: SEARCH_PROVIDERS[value].label,
@@ -460,25 +471,27 @@ const ToolDefinitionTab: React.FC = () => {
               style={{ width: '100%', marginTop: 6 }}
             />
           </div>
-          <div>
-            <Typography.Text strong style={{ fontSize: 13 }}>
-              API Key
-            </Typography.Text>
-            <Input
-              mode="password"
-              value={apiKeyValue}
-              onChange={(v) => setApiKeyValue(v)}
-              placeholder={
-                apiKeyConfigured && savedProvider === searchProvider
-                  ? '已配置（输入以覆盖）'
-                  : SEARCH_PROVIDERS[searchProvider].placeholder
-              }
-              style={{ marginTop: 6 }}
-            />
-          </div>
+          {searchProvider !== 'parallel' && (
+            <div>
+              <Typography.Text strong style={{ fontSize: 13 }}>
+                API Key
+              </Typography.Text>
+              <Input
+                mode="password"
+                value={apiKeyValue}
+                onChange={(v) => setApiKeyValue(v)}
+                placeholder={
+                  configured && savedProvider === searchProvider
+                    ? '已配置（输入以覆盖）'
+                    : SEARCH_PROVIDERS[searchProvider].placeholder
+                }
+                style={{ marginTop: 6 }}
+              />
+            </div>
+          )}
           <div style={{ fontSize: 12, color: 'var(--g-text-muted)' }}>
             当前状态：
-            {apiKeyConfigured && savedProvider
+            {configured && savedProvider
               ? `✓ 已配置（${SEARCH_PROVIDERS[savedProvider].label}）`
               : '未配置 —— web_search 默认关闭，配置后请在列表中开启'}
           </div>
