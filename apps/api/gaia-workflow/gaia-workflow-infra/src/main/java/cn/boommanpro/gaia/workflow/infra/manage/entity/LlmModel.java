@@ -20,7 +20,7 @@ public class LlmModel {
     @TableField("display_name")
     private String displayName;
 
-    /** 厂商标识：openai/qwen/glm/anthropic/deepseek/openrouter/aiapi/ollama/custom（思考参数映射用） */
+    /** 厂商标识：openai/qwen/glm/anthropic/deepseek/openrouter/aiapi/martllm/ollama/custom（思考参数映射用） */
     @TableField("vendor")
     private String vendor;
 

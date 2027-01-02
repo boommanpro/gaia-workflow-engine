@@ -84,6 +84,8 @@ public class ThinkingParamPlanner {
             case "openrouter" -> new Plan(lv, true, null, on ? lv : null, "");
             case "aiapi" -> new Plan(lv, true, null, on ? lv : null,
                 on ? "" : "off 档不发送参数，是否思考由模型默认行为决定");
+            case "martllm" -> new Plan(lv, true, null, on ? lv : null,
+                on ? "" : "off 档不发送参数，是否思考由模型默认行为决定");
             case "glm" -> new Plan(lv, true, on ? budget : 0, null, "");
             default -> new Plan(lv, false, null, null, "该厂商暂无思考参数映射，可在 extra_body 手工填写");
         };
