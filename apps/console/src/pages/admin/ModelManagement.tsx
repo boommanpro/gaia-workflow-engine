@@ -34,6 +34,7 @@ const VENDOR_PRESETS: Record<string, { label: string; baseUrl: string }> = {
   openai: { label: 'OpenAI 兼容', baseUrl: 'https://api.openai.com/v1' },
   anthropic: { label: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1' },
   openrouter: { label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1' },
+  aiapi: { label: 'AI API (aiapi.network)', baseUrl: 'https://api.aiapi.network/v1' },
   ollama: { label: 'Ollama（本地）', baseUrl: 'http://127.0.0.1:11434/v1' },
   custom: { label: '自定义', baseUrl: '' },
 };
